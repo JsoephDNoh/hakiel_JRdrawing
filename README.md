@@ -13,6 +13,7 @@
 | `jellyroll-sim/` | 응력 시뮬레이터. 파일 하나로 된 웹 페이지 | `index.html`을 브라우저로 연다 |
 | `jellyroll-agent/` | 말로 요구하면 설계를 찾고, 시험 보고서가 들어오면 자기 코드를 고치는 프로그램 | [README](jellyroll-agent/README.md), [시나리오](jellyroll-agent/SCENARIO.md) |
 | `jellyroll-concept-paper-v2.pptx`, `.png` | 아래 구조 그림의 편집용 파일과 이미지 | PowerPoint |
+| `jellyroll-concept-paper-v2_kor.pptx` | 같은 그림의 한국어판. 슬라이드 노트에 설명이 있다 | PowerPoint |
 
 ## 구조
 

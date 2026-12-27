@@ -1,0 +1,6 @@
+node_modules/
+# 프로그램을 쓰면서 쌓이는 지식과 실험 기록
+jellyroll-agent/knowledge/
+jellyroll-agent/knowledge-demo/
+# PowerPoint 임시 파일
+~$*

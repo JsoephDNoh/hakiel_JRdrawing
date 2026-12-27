@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>젤리롤 권취 응력 시뮬레이터</title>
+<meta name="claude:search" content="지름 18, 21, 46 mm 원통형 배터리 셀의 젤리롤 권취 응력을 계산하는 시뮬레이터. 치수, 층 두께, 권취 장력, 재료 강성을 입력하면 단면 그림과 그래프로 층간 압력과 원주응력을 보여 준다. Hakiel 모델, 장력 손실 보정, 맨드릴 제거를 포함한다. Jelly roll winding stress simulator, wound roll model.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10131f,#eceffa);--soft:light-dark(#565d72,#a3abc4);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#dde2ef,#2a3150);--axis:light-dark(#a9b0c4,#56608a);--field:light-dark(#ffffff,#0a0d18);
+--brand:light-dark(#1240e0,#1a3fc4);--act:light-dark(#1240e0,#7d9cff);--before:light-dark(#a2a9bb,#737c98);--lo:light-dark(#dfe7ff,#1a2447);--hi:light-dark(#0d2fae,#9db5ff);--metal:light-dark(#8b93a7,#6d7690);
+--m1:light-dark(#f47230,#e76624);--m2:light-dark(#00b894,#00a888);--m3:light-dark(#6a4ce2,#9887ef);--warn:light-dark(#a02316,#ff9d8c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+h1,h2,h3,.num{font-family:"Space Grotesk","Noto Sans KR","Malgun Gothic",sans-serif;font-weight:600;line-height:1.2;margin:0}
+h1{font-size:clamp(26px,3.4vw,38px)}h2{font-size:clamp(20px,2.2vw,26px)}h3{font-size:17px}p{margin:0}
+header{background:var(--brand);color:#fff}
+header .in{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between;padding-block:18px}
+header p{opacity:.88;font-size:15px}
+.pick{display:flex;gap:8px}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:6px;border:1px solid var(--axis);background:none;padding:6px 14px}
+:focus-visible{outline:3px solid var(--m1);outline-offset:2px}
+.pick button{display:flex;align-items:center;gap:10px;height:72px;border-color:#ffffff66;font-weight:500}
+.pick button[aria-pressed=true]{background:#fff;color:#1240e0;border-color:#fff}
+.pick svg{flex:none}.pick span{white-space:nowrap}
+main{display:grid;grid-template-columns:340px minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 36px;padding-block:28px 40px}
+#inputs{grid-row:1/3}
+#inputs>p{font-size:14px;color:var(--soft);margin:6px 0 12px}
+details{border-top:1px solid var(--line)}summary{cursor:pointer;font-weight:700;padding:11px 0;min-height:44px}
+summary small{font-weight:400;color:var(--soft);font-size:13px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;padding-bottom:16px;align-items:end}
+.f label{font-size:14px;line-height:1.35;display:block}.f .wide{grid-column:1/-1}
+.f label span{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.f i{font-style:normal;font-size:13px;color:var(--soft);white-space:nowrap}.f i.guess{color:var(--ink);background:light-dark(#ffe1d1,#5a2b12);padding:0 5px;border-radius:3px}
+.box{display:flex;align-items:center;border:1px solid var(--axis);border-radius:6px;background:var(--field);margin-top:4px}
+.box:focus-within{border-color:var(--act);box-shadow:0 0 0 1px var(--act)}
+.box input{font:16px "Space Grotesk","Noto Sans KR",sans-serif;width:100%;height:42px;border:0;background:none;color:inherit;padding:0 0 0 10px;outline:0}
+.box em{font-style:normal;color:var(--soft);font-size:13px;padding:0 10px 0 4px;white-space:nowrap}
+.box:has([aria-invalid=true]){border-color:var(--warn);box-shadow:0 0 0 1px var(--warn)}
+select{font:inherit;width:100%;height:44px;border:1px solid var(--axis);border-radius:6px;background:var(--field);color:inherit;padding:0 8px;margin-top:4px}
+.check{display:flex!important;gap:10px;align-items:center;min-height:44px}.check input{width:20px;height:20px;accent-color:var(--act);flex:none}
+.note{font-size:13px;color:var(--soft);line-height:1.5}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 28px;align-items:center;align-self:start;margin-bottom:32px}
+.hero>div:first-child{background:var(--zone);padding:14px}
+#cut{display:block;width:100%;height:auto}
+#cut text{font-size:13px;fill:var(--ink)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;font-size:14px;padding:4px 8px;background:var(--bg)}.seg button[aria-pressed=true]{background:var(--act);border-color:var(--act);color:var(--bg);font-weight:700}
+.scale{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:8px}.scale b{flex:1;height:10px;background:linear-gradient(90deg in oklab,var(--lo),var(--hi))}
+#say p{margin-top:8px;font-size:15px;color:var(--soft)}
+dl{margin:16px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}
+dt{font-size:14px;color:var(--soft);line-height:1.35}dd{margin:0}.num{font-size:27px}.num small{font-size:15px;font-weight:500;margin-left:3px}
+#say #msg{color:var(--warn);font-weight:500;margin:0 0 12px}#say #msg:empty{display:none}
+.stale{opacity:.35}
+.charts{display:grid;gap:30px}
+figure{margin:0;position:relative}figcaption{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.key{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;color:var(--soft)}.key span::before{content:"";display:inline-block;width:16px;height:3px;border-radius:2px;background:var(--c);vertical-align:middle;margin-right:6px}
+figure svg{display:block;width:100%;height:230px;touch-action:pan-y}
+figure text{font-size:13px;fill:var(--soft);font-variant-numeric:tabular-nums}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--axis);border-radius:6px;padding:7px 10px;font-size:13px;line-height:1.5;box-shadow:0 4px 14px #0003;white-space:nowrap}
+.tip div{display:flex;gap:8px;align-items:center}.tip div::before{content:"";width:12px;height:3px;background:var(--c)}.tip b{font-variant-numeric:tabular-nums}.tip span{color:var(--soft)}
+.band{background:var(--zone);padding-block:36px}.two{display:grid;grid-template-columns:1.1fr 1fr;gap:36px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}thead th{font-weight:700;border-color:var(--axis)}tbody th{font-weight:400}
+th.on,td.on{font-weight:700;color:var(--act)}
+.bars{display:grid;gap:9px;margin-top:14px}.bars div{display:grid;grid-template-columns:minmax(0,11em) 1fr 4.2em;gap:10px;align-items:center;font-size:14px}
+.bars u{display:block;height:14px;position:relative;text-decoration:none;background:linear-gradient(var(--axis),var(--axis)) center/1px 100% no-repeat}
+.bars s{position:absolute;top:0;bottom:0}.bars output{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:14px;color:var(--soft);margin-top:4px}
+#rows{max-height:420px;overflow:auto}#rows table{font-size:14px;min-width:760px}#rows thead th{position:sticky;top:0;background:var(--bg)}
+.last{padding-block:32px 48px;display:grid;gap:32px}.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}
+ul{margin:10px 0 0;padding-left:1.15em}li{margin:5px 0;font-size:15px}a{color:var(--act)}
+@media(max-width:940px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:none}#inputs{grid-row:auto;margin-bottom:32px}.hero{order:-1}.f{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.pick{width:100%}.pick svg{zoom:.65}.pick button{flex:1;padding:4px 8px;gap:6px;justify-content:center}table{font-size:14px}th,td{padding:8px 5px}}
+</style></head><body>
+<header><div class="in"><div><h1>젤리롤 권취 응력 시뮬레이터</h1><p>감을 때 생기는 층간 압력과 원주응력, 맨드릴을 뺀 뒤의 변화를 계산합니다.</p></div><div class="pick" id="pick" role="group" aria-label="셀 지름"></div></div></header>
+<main class="in">
+<section id="inputs"><div class="row" style="margin:0"><h2>입력값</h2><button id="reset">기본값으로</button></div>
+<p>가정 표시가 붙은 값은 근거 자료가 없어 임시로 넣은 값입니다. 이 값부터 실제 값으로 바꾸세요.</p><div id="form"></div></section>
+<section class="hero" id="hero"><div><div class="seg" id="view" role="group" aria-label="단면 상태"><button data-v="wound">감은 직후</button><button data-v="freed">맨드릴 제거 후</button></div>
+<svg id="cut" viewBox="0 0 440 372" role="img" aria-label="젤리롤 단면의 겹별 층간 압력"></svg><div class="scale"><span>층간 압력 0</span><b></b><span id="top"></span></div></div>
+<div id="say"><p id="msg" role="alert"></p><h2 id="find"></h2><p id="why"></p><dl id="figs"></dl></div></section>
+<section class="charts" id="charts">
+<figure id="c1"><figcaption><h3>층간 압력 (kPa)</h3><div class="key"></div></figcaption><svg tabindex="0" role="img" aria-label="반경에 따른 층간 압력"></svg><p class="note" id="range"></p></figure>
+<figure id="c2"><figcaption><h3>한 겹 평균 원주응력 (MPa)</h3><div class="key"></div></figcaption><svg tabindex="0" role="img" aria-label="반경에 따른 원주응력"></svg><p class="note">0보다 크면 당겨진 상태, 작으면 눌린 상태입니다.</p></figure>
+<figure id="c3"><figcaption><h3>맨드릴 제거 후 재료별 원주응력 (MPa)</h3><div class="key"></div></figcaption><svg tabindex="0" role="img" aria-label="재료별 원주응력"></svg><p class="note">권취 장력과 롤의 눌림만 반영합니다. 전극을 구부릴 때 생기는 굽힘 응력은 들어 있지 않습니다.</p></figure>
+</section></main>
+<div class="band"><div class="in two"><section><h2>세 규격 비교</h2><p class="sub">각 규격에 현재 입력된 값으로 계산합니다.</p><div class="scroll"><table id="cmp"></table></div></section>
+<section><h2>결과를 크게 바꾸는 입력</h2><p class="sub">입력 하나만 10% 늘렸을 때 롤 중간 압력(맨드릴 제거 후)의 변화입니다.</p><div class="bars" id="bars"></div></section></div></div>
+<div class="in last"><section><div class="row"><h2>겹별 결과</h2><button id="copy">표 복사 (엑셀에 붙여넣기)</button></div><div class="scroll" id="rows" tabindex="0" aria-label="겹별 결과표"></div></section>
+<section class="two"><div><h2>계산에 들어 있는 것</h2><ul><li>한 겹을 감을 때마다 압력 증가분을 풀어 누적합니다(Hakiel, 1987).</li><li>새 겹이 아래층을 누르며 스스로 느슨해지는 장력 손실을 반영합니다(Good 외, 1992).</li><li>안쪽 면의 압력을 0까지 단계적으로 빼서 맨드릴 제거를 계산합니다.</li><li>양극, 분리막, 음극, 분리막 한 세트를 등가 물성의 한 겹으로 봅니다.</li></ul></div>
+<div><h2>빠져 있는 것</h2><ul><li>충방전 팽창, 온도, 전해액에 젖은 뒤의 물성 변화</li><li>탭, 전극 끝단 단차, 분리막만 감기는 시작부와 끝부분</li><li>전극 굽힘 응력, 소성 변형, 분리막의 시간에 따른 이완</li><li>층 사이 미끄러짐과 좌굴. 눌린 구간은 표시하지만 주름 발생 여부는 판정하지 않습니다.</li></ul></div></section>
+<section><h2>기본값의 출처</h2><ul><li>모델 식: <a href="https://bioresources.cnr.ncsu.edu/wp-content/uploads/2020/03/1993.2.855.pdf">Good, The Science of Winding Paper Rolls (1993)</a></li><li>21700 치수와 층 두께, 4680 전극 두께: <a href="https://www.mdpi.com/2313-0105/9/6/309">Batteries 2023, 9(6), 309</a>. 18650은 측정값을 찾지 못해 21700의 층 두께를 그대로 썼습니다.</li><li>4680 젤리롤 외경, 중심 구멍, 캔 벽: <a href="https://iopscience.iop.org/article/10.1149/1945-7111/ad14d0/meta">J. Electrochem. Soc. (2023)</a>. 4680 포일 두께와 18650·21700 캔 벽: <a href="https://www.mdpi.com/2313-0105/12/2/72">Batteries 2026, 12(2), 72</a></li><li>눌림 강성: 전극은 <a href="https://www.mdpi.com/2313-0105/11/12/430">Batteries 2025, 11(12), 430</a>의 0.5~2.5 MPa 평균값, 분리막은 <a href="https://www.mdpi.com/2313-0105/10/12/422">Batteries 2024, 10(12), 422</a>의 0.3~3 MPa 값에 맞췄습니다.</li></ul></section></div>
+<script id="solver">
+/* 권취 응력 계산 엔진 (Hakiel 1987 + Good의 장력 손실 보정 + 맨드릴 제거)
+   단위는 모두 SI(m, Pa). 압력 P는 압축이 양수, 원주응력 S는 인장이 양수. */
+
+// 압력 증분 방정식  r²y'' + 3r y' − (Et/Er − 1) y = 0  을 유한차분으로 푼다.
+// 안쪽: beta가 있으면 r y' = beta·y (코어 강성), 없으면 y = inner. 바깥쪽: y = outer.
+function solveIncrement(rc, dr, M, Er, Et, beta, inner, outer) {
+  const a = new Float64Array(M + 1), b = new Float64Array(M + 1), c = new Float64Array(M + 1), d = new Float64Array(M + 1);
+  for (let i = 0; i < M; i++) {
+    const r = rc + i * dr, p = r * r / (dr * dr), q = 1.5 * r / dr;
+    a[i] = p - q; b[i] = -2 * p + 1 - Et / Er[i]; c[i] = p + q;
+  }
+  if (beta === null) { a[0] = 0; b[0] = 1; c[0] = 0; d[0] = inner; }
+  else { b[0] -= a[0] * 2 * dr * beta / rc; c[0] += a[0]; a[0] = 0; } // 가상 절점으로 2차 정확도 유지
+  a[M] = 0; b[M] = 1; d[M] = outer;
+  for (let i = 1; i <= M; i++) { const m = a[i] / b[i - 1]; b[i] -= m * c[i - 1]; d[i] -= m * d[i - 1]; }
+  const y = new Float64Array(M + 1);
+  y[M] = d[M] / b[M];
+  for (let i = M - 1; i >= 0; i--) y[i] = (d[i] - c[i] * y[i + 1]) / b[i];
+  return y;
+}
+
+/* q: { rc 코어 반경, ro 목표 바깥 반경, h 한 겹 두께, Et 원주 탄성계수, ErOf(P) 반경 탄성계수 함수,
+        Ec 코어 강성, nu, tension(x) 0~1 위치별 권취 응력, loss 장력 손실 보정 여부, K 겹당 격자 수 } */
+function windRoll(q) {
+  const { rc, h, Et, ErOf, Ec, nu, tension, loss } = q, K = q.K || 12;
+  const n = Math.floor((q.ro - rc) / h + 1e-6);
+  if (!(n >= 3)) throw new Error('turns');
+  const dr = h / K, N = n * K, R = i => rc + i * dr;
+  const P = new Float64Array(N + 1), S = new Float64Array(N), T0 = new Float64Array(n), WIT = new Float64Array(n);
+  const Er = new Float64Array(N + 1);
+  const secant = (p, dp) => 6 / (1 / ErOf(p) + 4 / ErOf(p + dp / 2) + 1 / ErOf(p + dp)); // 증분 구간의 평균 강성
+  const beta = Et / Ec - 1 + nu;
+  const add = (y, M) => {
+    for (let i = 0; i < M; i++) S[i] -= (R(i + 1) * y[i + 1] - R(i) * y[i]) / dr; // 평형식
+    for (let i = 0; i <= M; i++) P[i] += y[i];
+  };
+  let unconverged = 0;
+  for (let j = 0; j < n; j++) {
+    const M = j * K, s = R(M), Tw = tension(n > 1 ? j / (n - 1) : 0);
+    let w = Tw;
+    if (j === 0) {
+      if (loss) w = Tw / (1 + Et * h / (rc * Ec));
+      P[0] = w * h / rc;
+    } else {
+      let y = new Float64Array(M + 1), ok = false;
+      for (let it = 0; it < 60 && !ok; it++) {
+        for (let i = 0; i < M; i++) Er[i] = secant(P[i], y[i]);
+        const u = solveIncrement(rc, dr, M, Er, Et, beta, 0, 1);
+        if (loss) {
+          const g = M > 1 ? (3 * u[M] - 4 * u[M - 1] + u[M - 2]) / (2 * dr) : (u[M] - u[M - 1]) / dr;
+          w = Tw / (1 + h / s * (1 - nu + s * g)); // WIT = Tw + Et·u/s 를 닫힌 형태로 정리
+        }
+        const top = w * h / s; let err = 0;
+        for (let i = 0; i <= M; i++) { const v = u[i] * top; err = Math.max(err, Math.abs(v - y[i])); y[i] = v; }
+        ok = err <= 1e-7 * top;
+      }
+      if (!ok) unconverged++;
+      add(y, M);
+    }
+    T0[j] = Tw; WIT[j] = w;
+    for (let i = M; i < M + K; i++) S[i] = w;
+    for (let i = M + 1; i <= M + K; i++) P[i] = w * (R(M + K) - R(i)) / R(i);
+  }
+  const wound = { P: P.slice(), S: S.slice() };
+  // 맨드릴 제거: 안쪽 면의 압력을 여러 단계로 나누어 0까지 뺀다.
+  const steps = 60, core = P[0];
+  for (let k = 0; k < steps; k++) {
+    let y = new Float64Array(N + 1);
+    for (let it = 0; it < 6; it++) {
+      for (let i = 0; i < N; i++) Er[i] = secant(P[i], y[i]);
+      y = solveIncrement(rc, dr, N, Er, Et, null, -core / steps, 0);
+    }
+    add(y, N);
+  }
+  return { n, K, N, dr, rc, h, Et, nu, ro: R(N), wound, freed: { P, S }, T0, WIT, unconverged };
+}
+
+/* 셀 입력값(화면 단위: mm, µm, GPa, MPa, N) → 권취 모델 입력 → 결과 */
+function buildCell(v) {
+  const u = 1e-6, w = v.width * 1e-3;
+  const webs = {
+    c: { t: (v.cFoil + 2 * v.cCoat) * u, k: (v.eAl * v.cFoil + v.eCc * 2 * v.cCoat) * 1e3, f: v.tC / w, n: 1 },
+    a: { t: (v.aFoil + 2 * v.aCoat) * u, k: (v.eCu * v.aFoil + v.eAc * 2 * v.aCoat) * 1e3, f: v.tA / w, n: 1 },
+    s: { t: v.sep * u, k: v.eSep * v.sep * 1e3, f: v.tS / w, n: 2 },
+  }; // t 두께, k 면내 강성(N/m), f 단위폭 장력(N/m), n 한 겹에 들어가는 장수
+  const sum = k => Object.values(webs).reduce((a, x) => a + x.n * x[k], 0);
+  const h = sum('t'), Et = sum('k') / h, line = sum('f');
+  const part = [[webs.c.t / h, v.cA, v.cB], [webs.a.t / h, v.aA, v.aB], [2 * webs.s.t / h, v.sA, v.sB]];
+  const ErOf = v.useStack
+    ? P => (v.stA + v.stB * Math.max(P, 0) / 1e6) * 1e6
+    : P => { let q = 0; const p = Math.max(P, 0) / 1e6; for (const [f, A, B] of part) q += f / (A + B * p); return 1e6 / q; };
+  return { webs, h, Et, line, ErOf, rc: v.core / 2e3, ro: v.roll / 2e3 };
+}
+function simulate(v, K) {
+  const c = buildCell(v), Tw = c.line / c.h;
+  const o = windRoll({ ...c, Ec: v.eMandrel * 1e9, nu: v.nu, loss: v.loss, K: K || 12, tension: x => Tw * (1 - v.taper / 100 * x) });
+  const turns = [];
+  const mean = (S, j) => { let q = 0; for (let i = j * o.K; i < (j + 1) * o.K; i++) q += S[i]; return q / o.K; };
+  for (let j = 0; j < o.n; j++) {
+    const row = { j: j + 1, r: o.rc + (j + .5) * o.h, wit: o.WIT[j] / o.T0[j] };
+    for (const s of ['wound', 'freed']) {
+      const S = mean(o[s].S, j), P = o[s].P[j * o.K + (o.K >> 1)], de = (S + o.nu * P - o.T0[j]) / o.Et; // 감긴 뒤의 원주 변형률 변화
+      const e0 = x => x.f * (1 - v.taper / 100 * (o.n > 1 ? j / (o.n - 1) : 0)) / x.k;
+      row[s] = { P, S, al: v.eAl * 1e9 * (e0(c.webs.c) + de), cu: v.eCu * 1e9 * (e0(c.webs.a) + de), sep: v.eSep * 1e9 * (e0(c.webs.s) + de) };
+    }
+    turns.push(row);
+  }
+  const squeezed = turns.filter(t => t.freed.S < 0);
+  return { o, c, turns, Tw, len: Math.PI * (o.ro ** 2 - o.rc ** 2) / o.h, gap: v.can / 2e3 - v.wall / 1e3 - o.ro,
+    pCore: o.wound.P[0], pMid: turns[o.n >> 1].wound.P, pMidFreed: turns[o.n >> 1].freed.P, kept: turns.reduce((a, t) => a + t.wit, 0) / o.n,
+    sMin: Math.min(...turns.map(t => t.freed.S)), squeezed: squeezed.length, minP: Math.min(...o.freed.P) };
+}
+</script>
+<script>
+{
+const $ = s => document.querySelector(s), KEY = 'jellyroll-winding-v1', NAME = { 18: '18650급', 21: '21700급', 46: '4680급' };
+const D = {
+  18: { can: 18, wall: .25, roll: 17, core: 3, width: 58, tC: 5, tA: 5, tS: 1.5, taper: 0, cFoil: 25, cCoat: 52.5, aFoil: 10, aCoat: 82.5, sep: 11 },
+  21: { can: 21, wall: .25, roll: 19.9, core: 4, width: 63, tC: 5, tA: 5, tS: 1.5, taper: 0, cFoil: 25, cCoat: 52.5, aFoil: 10, aCoat: 82.5, sep: 11 },
+  46: { can: 46, wall: .5, roll: 44.5, core: 5, width: 70, tC: 7, tA: 7, tS: 2, taper: 0, cFoil: 15, cCoat: 77.5, aFoil: 7, aCoat: 125.5, sep: 11 },
+};
+const COMMON = { useStack: false, stA: 70, stB: 70, cA: 120, cB: 100, aA: 60, aB: 55, sA: 25, sB: 60, eAl: 70, eCu: 110, eCc: 1, eAc: 1, eSep: 1, eMandrel: 280, nu: 0, loss: true };
+const LIT = { 18: ['wall'], 21: ['wall', 'roll', 'core', 'cFoil', 'cCoat', 'aFoil', 'aCoat', 'sep'], 46: ['wall', 'roll', 'core', 'cFoil', 'cCoat', 'aFoil', 'aCoat'] };
+const TAG = { can: '규격', taper: '설정', cB: '문헌', aB: '문헌', sA: '문헌', sB: '문헌', eAl: '일반값', eCu: '일반값', eMandrel: '일반값' };
+// [이름, 표시, 단위, 최소, 최대]
+const G = [
+  ['치수', '규격별', 1, [['can', '캔 외경', 'mm', 5, 100], ['wall', '캔 벽두께', 'mm', 0, 3], ['roll', '젤리롤 목표 외경', 'mm', 4, 100], ['core', '맨드릴 지름', 'mm', .5, 40], ['width', '전극 폭', 'mm', 5, 500]]],
+  ['권취 장력', '규격별', 1, [['tC', '양극', 'N', 0, 200], ['tA', '음극', 'N', 0, 200], ['tS', '분리막 1장', 'N', 0, 100], ['taper', '바깥쪽 장력 감소', '%', 0, 90]]],
+  ['층 두께', '규격별', 1, [['cFoil', '양극 알루미늄박', 'µm', 1, 200], ['cCoat', '양극 코팅 한 면', 'µm', 0, 500], ['aFoil', '음극 구리박', 'µm', 1, 200], ['aCoat', '음극 코팅 한 면', 'µm', 0, 500], ['sep', '분리막 1장', 'µm', 1, 200]]],
+  ['눌림 강성, 두께 방향', '세 규격 공통', 1, 'press'],
+  ['당김 강성, 길이 방향', '세 규격 공통', 0, [['eAl', '알루미늄박', 'GPa', .1, 500], ['eCu', '구리박', 'GPa', .1, 500], ['eCc', '양극 코팅', 'GPa', 0, 100], ['eAc', '음극 코팅', 'GPa', 0, 100], ['eSep', '분리막', 'GPa', .01, 50]]],
+  ['맨드릴과 모델 설정', '세 규격 공통', 0, [['eMandrel', '맨드릴 강성', 'GPa', .01, 2000], ['nu', '푸아송비', '', 0, .49]]],
+];
+const PRESS = { layers: [['cA', '양극 A', 'MPa', .1, 1e5], ['cB', '양극 B', '', 0, 1e4], ['aA', '음극 A', 'MPa', .1, 1e5], ['aB', '음극 B', '', 0, 1e4], ['sA', '분리막 A', 'MPa', .1, 1e5], ['sB', '분리막 B', '', 0, 1e4]], stack: [['stA', '적층 A', 'MPa', .1, 1e5], ['stB', '적층 B', '', 0, 1e4]] };
+const SPEC = Object.fromEntries([...G.flatMap(g => g[3] === 'press' ? [] : g[3]), ...PRESS.layers, ...PRESS.stack].map(f => [f[0], f]));
+const long = k => { const g = G.find(g => g[3] !== 'press' && g[3].some(f => f[0] === k)); return SPEC[k][1] + (g ? { '권취 장력': ' 장력', '당김 강성, 길이 방향': ' 당김 강성' }[g[0]] || (g[0] === '층 두께' ? ' 두께' : '') : ' (눌림)'); };
+let st = { fmt: '21', view: 'freed', own: { 18: {}, 21: {}, 46: {} }, all: {} };
+const bad = new Set(), res = {};
+const val = k => ({ ...D[k], ...COMMON, ...st.own[k], ...st.all });
+const isOwn = k => k in D[21], store = k => isOwn(k) ? st.own[st.fmt] : st.all, base = k => isOwn(k) ? D[st.fmt][k] : COMMON[k];
+const num = (x, d) => { const t = x.toFixed(d); return (Number(t) === 0 ? t.replace('-', '') : t).replace('-', '−'); };
+const kPa = x => num(x / 1e3, 0), MPa = (x, d = 2) => num(x / 1e6, d);
+
+const tagOf = k => k in store(k) ? '직접 입력' : TAG[k] || (LIT[st.fmt].includes(k) ? '문헌' : '가정');
+const tagHTML = k => { const t = tagOf(k); return `<i id="t-${k}"${t === '가정' ? ' class="guess"' : ''}>${t}</i>`; };
+const field = ([k, l, u]) => `<label><span>${l}${tagHTML(k)}</span><div class="box"><input id="${k}" type="number" step="any" inputmode="decimal" value="${val(st.fmt)[k]}">${u ? `<em>${u}</em>` : ''}</div></label>`;
+function form() {
+  const v = val(st.fmt), open = [...document.querySelectorAll('#form details')].map(d => d.open);
+  bad.clear();
+  $('#form').innerHTML = G.map(([t, scope, on, f], i) => {
+    let body;
+    if (f === 'press') body = `<label class="wide">입력 방식<select id="useStack"><option value="0">층별 값으로 계산</option><option value="1"${v.useStack ? ' selected' : ''}>적층 압축시험 값 직접 입력</option></select></label>` + PRESS[v.useStack ? 'stack' : 'layers'].map(field).join('') +
+      `<p class="note wide">강성 = A + B × 압력. A는 압력이 거의 없을 때의 강성입니다.${v.useStack ? ' 시험 곡선을 P = K₁(e^(K₂ε) − 1)로 맞췄다면 A = K₁K₂, B = K₂입니다.' : ''}</p>`;
+    else body = f.map(field).join('') + (t.startsWith('맨드릴') ? `<label class="wide check"><input type="checkbox" id="loss"${v.loss ? ' checked' : ''}>장력 손실 보정 사용</label><p class="note wide">끄면 1987년 원래 모델로 계산합니다. 보통 압력이 더 높게 나옵니다.</p>` : '');
+    return `<details${(open.length ? open[i] : on) ? ' open' : ''}><summary>${t} <small>${scope}</small></summary><div class="f">${body}</div></details>`;
+  }).join('');
+}
+$('#pick').innerHTML = Object.keys(D).map(k => `<button data-k="${k}"><svg width="${+k + 4}" height="${+k + 4}" aria-hidden="true"><circle cx="50%" cy="50%" r="${k / 2}" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="50%" cy="50%" r="${D[k].core / 2}" fill="currentColor"/></svg><span>${k} mm<br><small>${NAME[k]}</small></span></button>`).join('');
+
+function calc() {
+  const errs = {};
+  for (const k in D) { try { const v = val(k); if (!(v.tC + v.tA + v.tS > 0)) throw new Error('tension'); if (!(v.roll > v.core)) throw new Error('turns'); if ((v.roll - v.core) / 2e3 / buildCell(v).h > 300) throw new Error('many'); res[k] = simulate(v); } catch (e) { errs[k] = e.message; } }
+  return errs;
+}
+const WHY = { tension: '장력을 하나 이상 0보다 크게 넣어 주세요.', turns: '감을 공간이 3겹보다 적습니다. 젤리롤 외경을 키우거나 맨드릴 지름이나 층 두께를 줄여 주세요.', many: '300겹을 넘어 계산하지 않았습니다. 층 두께와 젤리롤 외경을 확인해 주세요.' };
+function cut(r, v) {
+  const s = 172 / Math.max(v.can / 2, r.o.ro * 1e3), cx = 200, cy = 186, w = st.view === 'wound', top = Math.max(...r.turns.map(t => t.wound.P));
+  const ring = (rad, sw, c) => `<circle cx="${cx}" cy="${cy}" r="${rad.toFixed(2)}" fill="none" stroke="${c}" stroke-width="${sw.toFixed(2)}"/>`;
+  const lead = (x, y, ty, a, b) => `<path d="M${x} ${y}L372 ${ty}" stroke="var(--ink)" fill="none"/><circle cx="${x}" cy="${y}" r="2.5" fill="var(--ink)"/><text x="436" y="${ty < 180 ? ty - 24 : ty + 18}" text-anchor="end">${a}</text><text x="436" y="${ty < 180 ? ty - 8 : ty + 34}" text-anchor="end">${b}</text>`;
+  const hh = r.o.h * 1e3 * s, rc = v.core / 2 * s, wall = Math.max(2, v.wall * s);
+  $('#cut').innerHTML = `<circle cx="${cx}" cy="${cy}" r="${v.can / 2 * s}" fill="var(--bg)"/>` + r.turns.map(t => ring(t.r * 1e3 * s, hh * .84, `color-mix(in oklab,var(--hi) ${Math.max(0, Math.min(100, t[st.view].P / top * 100)).toFixed(1)}%,var(--lo))`)).join('') +
+    ring(v.can / 2 * s - wall / 2, wall, 'var(--metal)') + `<circle cx="${cx}" cy="${cy}" r="${rc}" fill="${w ? 'var(--metal)' : 'var(--bg)'}"/>` +
+    lead(cx, cy, 44, w ? '맨드릴' : '빈 중심', `${v.core} mm`) + lead(cx + (v.can / 2 * s - wall / 2) * .766, cy + (v.can / 2 * s - wall / 2) * .643, 322, '캔', `${v.can} mm`);
+  $('#top').textContent = kPa(top) + ' kPa';
+}
+const nice = (lo, hi, n) => { const raw = (hi - lo) / n || 1, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].map(m => m * p).find(x => x >= raw * .999), a = []; for (let i = Math.floor(lo / s + 1e-9); i <= Math.ceil(hi / s - 1e-9); i++) a.push(i * s); return { a, d: Math.max(0, -Math.floor(Math.log10(s) + 1e-9)) + (Math.abs(s / p - 2.5) < 1e-9 ? 1 : 0) }; };
+const plots = {};
+function plot(id, d) {
+  plots[id] = d;
+  const fig = $('#' + id), svg = fig.querySelector('svg'), W = svg.clientWidth, H = 230;
+  if (!W) return;
+  fig.querySelector('.key').innerHTML = d.s.map(s => `<span style="--c:${s.c}">${s.n}</span>`).join('');
+  const all = d.s.flatMap(s => s.y), Y = nice(Math.min(0, ...all), Math.max(0, ...all), 4), y0 = Y.a[0], y1 = Y.a.at(-1), L = 48, B = H - 40, T = 10, Rr = W - (d.end ? 84 : 12);
+  const x0 = d.x0, x1 = d.x1, X = x => L + (x - x0) / (x1 - x0) * (Rr - L), Yp = y => B - (y - y0) / (y1 - y0) * (B - T), XT = nice(x0, x1, W < 480 ? 4 : 8);
+  const ends = d.end ? d.s.map(s => ({ n: s.n, y: Yp(s.y.at(-1)) })).sort((a, b) => a.y - b.y) : [];
+  const clear = ends.every((e, i) => !i || e.y - ends[i - 1].y > 15);
+  svg.innerHTML = Y.a.map(t => `<path d="M${L} ${Yp(t)}H${Rr}" stroke="var(${Math.abs(t) < 1e-12 ? '--axis' : '--line'})"/><text x="${L - 8}" y="${Yp(t) + 4}" text-anchor="end">${num(t, Y.d)}</text>`).join('') +
+    XT.a.filter(t => t >= x0 - 1e-9 && t <= x1 + 1e-9).map(t => `<text x="${X(t)}" y="${B + 17}" text-anchor="middle">${num(t, XT.d)}</text>`).join('') + `<text x="${(L + Rr) / 2}" y="${H - 5}" text-anchor="middle">중심에서의 거리 (mm)</text>` +
+    d.s.map(s => `<path d="M${d.x.map((x, i) => X(x).toFixed(1) + ' ' + Yp(s.y[i]).toFixed(1)).join('L')}" fill="none" stroke="${s.c}" stroke-width="${s.w || 2}" stroke-linejoin="round" stroke-linecap="round"/>`).join('') +
+    (clear ? ends.map(e => `<text x="${Rr + 8}" y="${e.y + 4}">${e.n}</text>`).join('') : '') + '<g class="hit"></g>';
+  let at = -1, tip = fig.querySelector('.tip');
+  const hide = () => { svg.querySelector('.hit').innerHTML = ''; tip?.remove(); tip = null; };
+  const show = i => {
+    at = Math.max(0, Math.min(d.x.length - 1, i));
+    const px = X(d.x[at]);
+    svg.querySelector('.hit').innerHTML = `<path d="M${px} ${T}V${B}" stroke="var(--axis)"/>` + d.s.map(s => `<circle cx="${px}" cy="${Yp(s.y[at])}" r="4.5" fill="${s.c}" stroke="var(--bg)" stroke-width="2"/>`).join('');
+    if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; fig.append(tip); }
+    tip.innerHTML = `<span>${d.t(at)}</span>` + d.s.map(s => `<div style="--c:${s.c}"><b>${num(s.y[at], d.d)}</b><span>${s.n}</span></div>`).join('');
+    tip.style.top = svg.offsetTop + 8 + 'px'; tip.style.left = (px + 14 + tip.offsetWidth > W ? Math.max(0, px - 14 - tip.offsetWidth) : px + 14) + 'px';
+  };
+  hide();
+  svg.onpointermove = svg.onpointerdown = e => { const q = x0 + (e.clientX - svg.getBoundingClientRect().left - L) / (Rr - L) * (x1 - x0); let b = 0; d.x.forEach((x, i) => { if (Math.abs(x - q) < Math.abs(d.x[b] - q)) b = i; }); show(b); };
+  svg.onpointerleave = svg.onblur = hide;
+  svg.onkeydown = e => { const s = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); show(at < 0 ? 0 : at + s * Math.max(1, Math.round(d.x.length / 40))); } };
+}
+const HEAD = ['겹', '중심 거리 (mm)', '압력, 감은 직후 (kPa)', '압력, 제거 후 (kPa)', '원주응력, 감은 직후 (MPa)', '원주응력, 제거 후 (MPa)', '알루미늄박 (MPa)', '구리박 (MPa)', '분리막 (MPa)'];
+const cells = t => [t.j, num(t.r * 1e3, 2), num(t.wound.P / 1e3, 1), num(t.freed.P / 1e3, 1), MPa(t.wound.S, 3), MPa(t.freed.S, 3), MPa(t.freed.al), MPa(t.freed.cu), MPa(t.freed.sep)];
+function draw(errs) {
+  for (const b of $('#pick').children) b.setAttribute('aria-pressed', b.dataset.k === st.fmt);
+  for (const b of $('#view').children) b.setAttribute('aria-pressed', b.dataset.v === st.view);
+  const r = res[st.fmt], v = val(st.fmt), err = bad.size ? `${[...bad].map(long).join(', ')} 값을 확인해 주세요. 아래는 마지막으로 계산한 결과입니다.` : errs[st.fmt] ? WHY[errs[st.fmt]] || '계산하지 못했습니다. 입력값을 확인해 주세요.' : r.gap < 0 ? `젤리롤이 캔 안쪽보다 반경으로 ${num(-r.gap * 1e3, 2)} mm 큽니다.` : r.o.unconverged ? '일부 겹의 계산이 수렴하지 않아 결과를 믿기 어렵습니다.' : r.minP < -100 ? '맨드릴을 뺀 뒤 층 사이가 벌어지는 구간이 있습니다. 이 구간의 값은 맞지 않습니다.' : '';
+  $('#msg').textContent = err;
+  const stale = bad.size > 0 || !!errs[st.fmt];
+  for (const q of ['#find', '#why', '#figs', '#cut', '#charts']) $(q).classList.toggle('stale', stale);
+  if (!r) return;
+  const n = r.o.n, low = r.turns.reduce((a, t) => t.freed.S < a.freed.S ? t : a), pMax = Math.max(...r.o.wound.P);
+  $('#find').textContent = r.squeezed ? `맨드릴을 뺀 뒤 ${n}겹 중 ${r.squeezed}겹이 원주방향으로 눌려 있습니다` : `맨드릴을 뺀 뒤에도 ${n}겹 모두 당겨진 상태입니다`;
+  $('#why').textContent = r.squeezed ? `가장 크게 눌린 곳은 안쪽에서 ${low.j}번째 겹으로 ${MPa(low.freed.S)} MPa입니다. 눌림이 큰 겹은 주름이나 좌굴을 먼저 확인할 자리입니다.` : `당김이 가장 작은 곳은 안쪽에서 ${low.j}번째 겹으로 ${MPa(low.freed.S)} MPa입니다.`;
+  $('#figs').innerHTML = [['맨드릴이 받는 압력', kPa(r.pCore), 'kPa'], ['롤 중간 압력, 제거 후', kPa(r.pMidFreed), 'kPa'], ['감는 순간 남는 장력, 평균', num(r.kept * 100, 0), '%'], ['전극 길이, 대략', num(r.len, 2), 'm'], ['실제 젤리롤 외경', num(r.o.ro * 2e3, 2), 'mm'], ['캔과의 틈, 한쪽', num(r.gap * 1e3, 2), 'mm']].map(([a, b, c]) => `<div><dt>${a}</dt><dd class="num">${b}<small>${c}</small></dd></div>`).join('');
+  cut(r, v);
+  const o = r.o, xs = Array.from(o.wound.P, (_, i) => (o.rc + i * o.dr) * 1e3), tx = r.turns.map(t => t.r * 1e3), span = { x0: o.rc * 1e3, x1: o.ro * 1e3 }, tt = i => `${num(tx[i], 2)} mm, ${i + 1}번째 겹`;
+  const two = (a, b) => [{ n: '감은 직후', c: 'var(--before)', w: 5, y: a }, { n: '맨드릴 제거 후', c: 'var(--act)', y: b }];
+  plot('c1', { ...span, x: xs, s: two(Array.from(o.wound.P, p => p / 1e3), Array.from(o.freed.P, p => p / 1e3)), d: 1, t: i => `${num(xs[i], 2)} mm, ${Math.min(n, Math.floor(i / o.K) + 1)}번째 겹` });
+  plot('c2', { ...span, x: tx, s: two(r.turns.map(t => t.wound.S / 1e6), r.turns.map(t => t.freed.S / 1e6)), d: 3, t: tt });
+  plot('c3', { ...span, x: tx, end: true, s: [['알루미늄박', 'al', 1], ['구리박', 'cu', 2], ['분리막', 'sep', 3]].map(([a, k, c]) => ({ n: a, c: `var(--m${c})`, y: r.turns.map(t => t.freed[k] / 1e6) })), d: 2, t: tt });
+  $('#range').textContent = !v.useStack && pMax < .3e6 ? `계산된 압력은 최대 ${num(pMax / 1e6, 2)} MPa입니다. 눌림 강성의 근거 자료는 0.3 MPa 이상에서 잰 값이라, 이 구간의 결과는 A 값에 크게 좌우됩니다.` : '';
+  const ks = Object.keys(D), line = (t, f) => `<tr><th scope="row">${t}</th>${ks.map(k => `<td class="${k === st.fmt ? 'on' : ''}">${errs[k] || !res[k] ? '–' : f(res[k])}</td>`).join('')}</tr>`;
+  $('#cmp').innerHTML = `<thead><tr><th>항목</th>${ks.map(k => `<th scope="col" class="${k === st.fmt ? 'on' : ''}">${k} mm</th>`).join('')}</tr></thead><tbody>` + line('감은 횟수 (겹)', r => r.o.n) + line('전극 길이 (m)', r => num(r.len, 2)) + line('맨드릴이 받는 압력 (kPa)', r => kPa(r.pCore)) + line('롤 중간 압력, 제거 후 (kPa)', r => kPa(r.pMidFreed)) + line('감는 순간 남는 장력 (%)', r => num(r.kept * 100, 0)) + line('가장 작은 원주응력 (MPa)', r => MPa(r.sMin)) + line('눌린 겹의 비율 (%)', r => num(r.squeezed / r.o.n * 100, 0)) + '</tbody>';
+  $('#rows').innerHTML = `<table><thead><tr>${HEAD.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${r.turns.map(t => `<tr>${cells(t).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+let sensRun = 0;
+function sens() {
+  const id = ++sensRun, v = val(st.fmt), r = res[st.fmt]; if (!r) return;
+  const keys = Object.keys(SPEC).filter(k => !['can', 'wall', 'roll'].includes(k) && v[k] > 0 && !(v.useStack ? PRESS.layers : PRESS.stack).some(f => f[0] === k)), out = [];
+  const step = () => {
+    if (id !== sensRun) return;
+    const k = keys.shift();
+    if (k) { try { out.push([k === 'taper' ? '바깥쪽 장력 감소' : long(k), (simulate({ ...v, [k]: v[k] * 1.1 }).pMidFreed / r.pMidFreed - 1) * 100]); } catch { } return setTimeout(step); }
+    const top = out.filter(x => Math.abs(x[1]) >= .3).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 9), m = Math.max(...top.map(x => Math.abs(x[1])));
+    $('#bars').innerHTML = top.map(([n, d]) => `<div><span>${n}</span><u><s style="${d > 0 ? 'left' : 'right'}:50%;width:${Math.abs(d) / m * 50}%;background:var(${d > 0 ? '--act' : '--before'})"></s></u><output>${d > 0 ? '+' : ''}${num(d, 1)}%</output></div>`).join('');
+  };
+  setTimeout(step, 250);
+}
+let errs = {}, queued = 0;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
+const update = () => { if (queued) return; queued = requestAnimationFrame(() => { queued = 0; if (!bad.size) errs = calc(); draw(errs); if (!bad.size) sens(); save(); }); };
+
+$('#form').addEventListener('input', e => {
+  const t = e.target, k = t.id;
+  if (k === 'useStack') { st.all.useStack = t.value === '1'; form(); return update(); }
+  if (k === 'loss') { st.all.loss = t.checked; return update(); }
+  const [, , , lo, hi] = SPEC[k], x = t.valueAsNumber, ok = x >= lo && x <= hi;
+  t.setAttribute('aria-invalid', !ok); ok ? bad.delete(k) : bad.add(k);
+  if (ok) { if (x === base(k)) delete store(k)[k]; else store(k)[k] = x; $('#t-' + k).outerHTML = tagHTML(k); }
+  update();
+});
+$('#pick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.fmt = b.dataset.k; form(); update(); } });
+$('#view').addEventListener('click', e => { if (e.target.dataset.v) { st.view = e.target.dataset.v; draw(errs); save(); } });
+$('#reset').addEventListener('click', () => { st.own[st.fmt] = {}; st.all = {}; form(); update(); });
+$('#copy').addEventListener('click', async e => {
+  const b = e.currentTarget, was = '표 복사 (엑셀에 붙여넣기)', txt = [HEAD, ...res[st.fmt].turns.map(cells)].map(r => r.join('\t')).join('\n').replaceAll('−', '-');
+  try { await navigator.clipboard.writeText(txt); b.textContent = '복사했습니다'; } catch { b.textContent = '복사가 막혀 있습니다. 표를 직접 선택해 주세요'; }
+  setTimeout(() => b.textContent = was, 2500);
+});
+const clean = s => { // 저장된 값 중 범위를 벗어난 것은 버린다
+  if (!s || !D[s.fmt]) return;
+  const pick = (o, own) => Object.fromEntries(Object.entries(o || {}).filter(([k, x]) => k in SPEC ? isOwn(k) === own && x >= SPEC[k][3] && x <= SPEC[k][4] : !own && ['useStack', 'loss'].includes(k) && typeof x === 'boolean'));
+  st = { fmt: String(s.fmt), view: s.view === 'wound' ? 'wound' : 'freed', own: Object.fromEntries(Object.keys(D).map(k => [k, pick(s.own?.[k], true)])), all: pick(s.all, false) };
+};
+const start = d => { let s = d?.st; if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch { } clean(s); form(); update(); };
+const roCharts = new ResizeObserver(() => { for (const k in plots) plot(k, plots[k]); });
+roCharts.observe($('#charts'));
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ st }));
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script></body></html>

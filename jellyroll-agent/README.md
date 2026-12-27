@@ -1,6 +1,8 @@
 # 젤리롤 설계 에이전트
 
-말로 적은 요구를 Claude가 설계 문제로 바꾸고, Hakiel 응력 엔진으로 전략 트리를 탐색해 설계안을 찾는다.
+말로 적은 요구를 Claude가 설계 문제로 바꾸고, Hakiel 응력 엔진으로 전략 트리를 탐색해 설계안을 찾는다. 시험 권취 보고서가 들어오면 자기 코드를 고쳐 다음 세대가 된다.
+
+전체 흐름은 [SCENARIO.md](SCENARIO.md)에 이야기로 정리했다.
 
 ## 실행
 
@@ -8,6 +10,9 @@
 npm install
 node src/server.js             # Claude 사용. 로그인된 Claude Code가 있으면 그것을 쓴다
 node src/server.js --demo      # 연습 모드. Claude 없이 정해진 규칙이 답한다
+node dgm/run.js status         # 지금까지의 세대와 점수
+node dgm/run.js evolve         # 시험보고서 폴더의 엑셀로 진화. Claude 사용량이 든다
+node dgm/run.js approve 5      # 5세대를 운영에 쓴다
 node test/run.js               # 자동 시험. Claude 사용량이 들지 않는다
 node test/experiment.js cold   # 실제 Claude로 한 번 풀어 점수를 잰다. Claude 사용량이 든다
 ```
@@ -31,24 +36,49 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 프롬프트는 `src/llm.js`, headless 실행은 `src/headless.js`에 있다. `ANTHROPIC_API_KEY`가 설정되어 있으면 headless도 그 키를 쓸 수 있다.
 
-## 누가 무엇을 하나
+## 두 겹 구조
 
-| 일 | 담당 | 파일 |
+| | 안쪽: 운영 (neuro-symbolic 탐색) | 바깥쪽: 진화 (DGM 방식) |
 |---|---|---|
-| 요구 해석, 전략 제안, 비평, 설명 | Claude | `src/llm.js`, `src/headless.js` |
-| 트리에서 다음 노드 고르기 | 코드 | `src/search.js` |
-| 숫자 최적화, 물성을 바꿔 가며 채점 | 코드와 엔진 | `src/worker.js`, `engine/` |
-| 지식 저장과 고정 시험 | 코드 | `src/evolve.js` |
+| 언제 | 사용자가 요구를 말할 때 | 시험 권취 보고서가 들어올 때 |
+| LLM이 하는 일 | 요구 해석, 전략 제안, 비평, 설명 (`src/llm.js`) | 자기 코드 수정 (`dgm/improve.js`) |
+| 코드가 하는 일 | 노드 선택, 최적화, 응력 계산, 검사 (`src/search.js`, `src/worker.js`) | 부모 선택, 채점, 보관 (`dgm/loop.js`, `dgm/grade.js`) |
+| 바뀌는 것 | 경험, 전략 목록, 제약식 (`knowledge/`) | 실패 기준, 탐색 방침, 자기 수정 요령 (`archive/gen_NNN/`) |
 
-## 진화하는 것과 잠긴 것
+### 진화하는 코드
+세대마다 `archive/gen_NNN/`에 통째로 남는다.
+- `criteria.js`: 설계가 실제로 실패할지 판단하는 기준
+- `policy.js`: 어떤 변수와 전략으로 탐색할지
+- `improver.md`: 다음 세대가 자기 수정을 할 때 따를 조언. 고치는 요령 자체도 진화한다
 
-- 자동으로 쌓임: `knowledge/experience.jsonl`(경험), `knowledge/strategies.json`(전략)
-- 고정 시험을 통과하고 사람이 승인해야 쌓임: `knowledge/checks.json`(검사식). 화면에서 되돌릴 수 있다.
-- 잠김: `engine/` 전체. 파일이 바뀌면 `engine/lock.json`과 어긋나 서버가 시작되지 않는다. 사람이 일부러 고쳤다면 시험을 확인한 뒤 `node -e "import('./src/evolve.js').then(m => m.writeLock())"`로 다시 잠근다.
+### 잠긴 것
+엔진, 채점기, 숨긴 실패 조건, 시험 문제, 격리 실행, 진화 절차. 하나라도 바뀌면 서버와 진화 명령이 시작되지 않는다. 사람이 일부러 고쳤다면 시험을 확인한 뒤 `node -e "import('./src/evolve.js').then(m => m.writeLock())"`로 다시 잠근다.
 
-연습 모드의 지식은 `knowledge-demo/`에 따로 쌓인다.
+### 안전장치
+- 진화한 코드는 권한을 뺀 별도 프로세스에서만 돈다. 엔진과 자기 세대 폴더만 읽을 수 있고, 채점기 읽기, 파일 쓰기, 다른 프로그램 실행, 네트워크는 막힌다.
+- 채점기는 진화한 코드의 말을 믿지 않고, 돌려준 설계를 잠긴 엔진으로 다시 계산한다.
+- 새 세대는 사람이 승인해야 운영에 쓰인다. 운영 중 Claude가 제안한 제약식도 승인해야 남는다.
+
+### 논문의 DGM과 다른 점
+- 논문은 에이전트가 자기 코드 전체를 고친다. 여기서는 기준, 방침, 수정 요령만 고치고, 수정을 실행하는 절차와 운영용 프롬프트는 고정이다.
+- 논문은 80회 반복했고, 여기서는 보고서 하나에 두세 번이다.
 
 ## 지금까지 잰 효과 (2026-12-27, 실제 Claude)
+
+### 진화 (숨긴 실패 조건으로 채점)
+
+| | 고르는 점수 | 마지막 시험 |
+|---|---|---|
+| 0세대 | 0% | 0% |
+| 보고서 1개 뒤 (2세대) | 50% | 39% |
+| 보고서 2개 뒤 (4세대) | 84% | 91% |
+| 보고서 3개 뒤 (5세대) | 96% | 95% |
+| 같은 보고서로 LLM 없이 통계만 | 6% | 0% |
+| 숨긴 물리를 다 알 때 | 97% | 95% |
+
+가상의 조건으로 한 번 돌린 결과다. 숨긴 물리를 만든 것도 Claude라서 실제보다 쉬웠을 수 있다. 자세한 주의점은 SCENARIO.md에 있다.
+
+### 운영 중 쌓이는 지식
 
 목표는 포일 눌림 최소, 숫자는 기준 설계 대비 평균 개선율, 조건마다 3번씩. 추가 검사 두 가지(장력 비 2배 이하, 굽힘 5.34% 이하)는 모든 실행에 똑같이 적용했다.
 
@@ -68,4 +98,4 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 - 저압 눌림 강성과 장력 기본값은 가정이다. 결과는 절대값보다 설계끼리의 비교로 본다.
 - 양극 합제 길이는 평균 감김 길이로 계산한다. 양극과 음극의 길이 차이, 탭, 여유 길이는 따로 다루지 않는다.
-- 층 미끄러짐, 주름, 충방전 팽창은 엔진에 없다.
+- 주름, 충방전 팽창은 엔진에 없다. 균열, 층 밀림, 분리막 손상은 진화한 세대가 막지만, 그 기준은 가상의 시험 자료에서 배운 것이다.

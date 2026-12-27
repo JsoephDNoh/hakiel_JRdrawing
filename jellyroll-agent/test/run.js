@@ -9,6 +9,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { normalize, evaluate, METRICS } from '../engine/design.js';
 
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), GEN0 = path.join(ROOT, 'archive/gen_000'), KNOWS = path.join(ROOT, 'test/fixtures/knows');
+const child = (files = {}) => { const d = tmp(); fs.cpSync(GEN0, d, { recursive: true }); for (const f in files) fs.writeFileSync(path.join(d, f), files[f]); return d; };
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'jellyroll-')), raw = o => ({ format: 46, objective: 'min_foil_compression', length_mm: 3300, ranges: [], limits: [], ...o });
 const tests = {
   async engine() { const { benchmark } = await import('../engine/benchmark.js'), { lockedFilesChanged } = await import('../src/evolve.js'); for (const b of benchmark()) { console.log(`   ${b.name}: ${b.detail}`); assert(b.ok, b.name); } assert.deepEqual(lockedFilesChanged(), []); },
@@ -30,7 +32,7 @@ const tests = {
     assert.deepEqual(strangeNumbers('코팅 77.9 µm', [77.84818]), [], '4자리로 넘긴 값을 다시 반올림해도 통과'); assert.deepEqual(strangeNumbers('눌림이 -6.7에서 -3.0 MPa, 45% 개선, 압력 999 kPa', [-6.74, -3.01, .452]), ['999']);
   },
   async evolve() { // 한 번 배운 것이 다음 탐색에 실제로 쓰이는지
-    const { search } = await import('../src/search.js'), { demo } = await import('../src/demo.js'), { openStore } = await import('../src/evolve.js'), dir = tmp(), store = openStore(dir), p = normalize(raw({ format: 21, length_mm: null })), opt = { p, store, rounds: 2, evals: 250, sampleCount: 4 };
+    const { search } = await import('../src/search.js'), { demo } = await import('../src/demo.js'), { openStore } = await import('../src/evolve.js'), dir = tmp(), store = openStore(dir), p = normalize(raw({ format: 21, length_mm: null })), opt = { p, store, genDir: GEN0, rounds: 2, evals: 250, sampleCount: 4 };
     const a = await search({ ...opt, llm: demo() }); assert(a.best > 0 && a.nodes[a.best].feasible); assert.equal(store.experience().length, a.nodes.filter(n => n.strategy && !n.polish).length); assert(a.nodes[a.best].score >= Math.max(...a.nodes.filter(n => n.strategy && !n.polish && n.feasible).map(n => n.score)) - .03, '다듬기가 결과를 나쁘게 하지 않음'); assert(store.strategies().length > 0); assert.equal(store.pending().length, 1); store.decide(store.pending()[0].id, true);
     let seen; const spy = demo(), old = spy.propose; spy.propose = x => { seen ||= x; return old(x); }; const b = await search({ ...opt, llm: spy });
     assert(seen.know.strategies.length > 0 && seen.know.lessons.length > 0, '과거 지식이 제안에 전달됨'); assert.equal(seen.checks.length, 1, '승인한 검사식이 적용됨'); const c = store.checks()[0]; for (const n of b.nodes.filter(n => n.feasible)) assert(n.metrics.anode_um / n.metrics.core_mm / 10 <= c.limit * 1.013); assert(store.strategies().some(s => s.uses > 1));
@@ -52,6 +54,32 @@ const tests = {
     assert.deepEqual(await ask(S, '한글 질문'), { x: 1 }); assert.deepEqual(usage, { calls: 2, usd: 1, input: 6, output: 4 }, '형식이 틀리면 한 번 다시 묻는다');
     const [one] = fs.readFileSync(log, 'utf8').trim().split('\n').map(l => JSON.parse(l)), at = k => one.a[one.a.indexOf(k) + 1]; assert.equal(one.s, '한글 질문'); assert.equal(one.leak, null, '바깥 세션 정보가 넘어가지 않음'); assert.equal(at('--tools'), '', '도구 없음'); assert(one.a.includes('--safe-mode') && one.a.includes('--strict-mcp-config')); assert.equal(at('--system-prompt'), '여러 줄\n"따옴표"');
     await assert.rejects(ask(S, '로그인'), /로그인되어 있지 않습니다/); await assert.rejects(headlessAsk({ bin: path.join(dir, '없음.exe'), model: 'm', system: '', usage })(S, 'x'), /실행하지 못했습니다/);
+  },
+  async sandbox() { // 진화한 코드가 할 수 있는 일의 한계
+    const { sandbox, unsafe } = await import('../src/sandbox.js');
+    for (const bad of ['import fs from "fs"; export const criteria = [];', 'export const criteria = [{ name: "a", limit: 1, value: m => process.env }];', 'export const criteria = [{ name: "a", limit: 1, value: m => m["const" + "ructor"] }]; // constructor'.replace(' // constructor', '; eval("1")'), 'while(true){} export const criteria = [];']) assert(unsafe(child({ 'criteria.js': bad })), bad);
+    assert.equal(unsafe(GEN0), null); assert.equal(unsafe(KNOWS), null);
+    const run = async (value, job = 'judge') => { const b = sandbox(child({ 'criteria.js': `export const criteria = [{ name: 'a', limit: 1, value: ${value} }];` }), 1); try { return await b.do(job, { list: [{ core_mm: 5 }] }, 3000); } finally { b.close(); } };
+    // 글자 검사를 피해 전역에 닿더라도 권한이 없어 아무것도 못 한다
+    const reach = `m => { const g = (() => {})['const' + 'ructor']('return this')(); return `, end = ` }`;
+    assert.match((await run(`${reach} g['pro' + 'cess'].getBuiltinModule('fs').readFileSync(${JSON.stringify(path.join(ROOT, 'dgm/truth.js'))}).length;${end}`))[0][0].error, /Access|permission|denied/i, '채점기를 읽지 못함');
+    assert.match((await run(`${reach} g['pro' + 'cess'].getBuiltinModule('fs').writeFileSync('x', 'y');${end}`))[0][0].error, /Access|permission|denied/i); assert.match((await run(`${reach} g['pro' + 'cess'].getBuiltinModule('child_process').spawnSync('whoami').pid;${end}`))[0][0].error, /Access|permission|denied/i);
+    await assert.rejects(run('m => { let i = 1; while (i) i++; return i; }'), /제한 시간/); const odd = await run('m => NaN'); assert.equal(odd[0][0].fail, true, '숫자가 아니면 통과시키지 않음');
+    await assert.rejects((async () => { const b = sandbox(child({ 'criteria.js': 'export const criteria = [{ name: "a" }];' }), 1); try { await b.do('describe'); } finally { b.close(); } })(), /criteria는/);
+  },
+  async grader() { // 모르면 0점, 알면 높은 점수, 겁만 많으면 낮은 점수
+    const { grade } = await import('../dgm/grade.js'), sh = v => v.toFixed(2), only = ['visible', 'hidden'];
+    const [zero, full, timid] = await Promise.all([grade(GEN0, { lanes: 5, only }), grade(KNOWS, { lanes: 5, only }), grade(child({ 'criteria.js': "export const criteria = [{ name: '무조건 약하게', limit: 1.02, value: m => m.tC_max / m.tC_min }, { name: '분리막', limit: 1.6, value: m => m.tS_max * 1000 / m.width_mm / m.sep_um }];" }), { lanes: 5, only })]);
+    console.log(`   모름 ${sh(zero.alpha)}, 다 앎 ${sh(full.alpha)}, 지나치게 엄격 ${sh(timid.alpha)}`); assert(zero.alpha < .15 && full.alpha > .9 && timid.alpha < full.alpha - .1); assert.equal(full.spot.failures, 1); assert.equal(zero.spot.failures, 0);
+  },
+  async loop() { // Claude 대신 정해진 자식을 내는 대역으로 진화 고리의 규칙을 확인한다
+    const { archive, evolve, parentWeights, pickParent, bestOf } = await import('../dgm/loop.js'), { readReport, files, WAITING } = await import('../dgm/reports.js'), dir = tmp(); fs.cpSync(GEN0, path.join(dir, 'gen_000'), { recursive: true });
+    const s = { gens: [{ id: 0, parent: null, scores: { alpha: .2 } }, { id: 1, parent: 0, scores: { alpha: .8 } }, { id: 2, parent: 0, scores: { alpha: .8 } }, { id: 3, parent: 1, scores: { alpha: .1 } }] }, w = parentWeights(s); assert(w[2] > w[1] && w[1] > w[0] && w.every(x => x > 0), '점수가 높고 자식이 적을수록 잘 뽑히고, 낮아도 0은 아님'); assert.equal(pickParent(s, 0).id, 0); assert.equal(pickParent(s, .999999).id, 3);
+    const reports = [await readReport(files(WAITING)[1])]; assert.equal(reports[0].trials.length, 18); assert(reports[0].trials.some(t => t.outcome.slip) && reports[0].trials.some(t => !t.outcome.slip));
+    const arc = archive(dir), good = f => fs.readFileSync(path.join(KNOWS, f), 'utf8'), seen = [], kids = [{ criteria_js: 'import "fs";', policy_js: good('policy.js') }, { criteria_js: good('criteria.js'), policy_js: good('policy.js') }];
+    const r = await evolve({ arc, reports, tries: 3, random: () => 0, improver: { run: async x => { seen.push(x); return { analysis: '이유', note: '배움', improver_md: '조언', ...kids[seen.length - 1] }; } } });
+    assert.deepEqual(r.born, [2], '실행 못 할 자식은 버리고, 충분히 좋아지면 멈춤'); assert.equal(r.state.dropped.length, 1); assert.match(seen[1].dropped, /import/); assert.equal(bestOf(r.state).id, 2); assert.equal(arc.load().active, 0, '사람이 승인하기 전에는 운영 세대가 바뀌지 않음'); arc.approve(2); assert.equal(arc.load().active, 2);
+    const told = JSON.stringify(seen[0]); assert(/층 밀림/.test(told)); assert(!/oracle|exam|마지막 시험/.test(told), '마지막 시험은 알려 주지 않음'); assert(told.includes('원인 미상'), '보고서가 없는 실패는 이유를 알려 주지 않음');
   },
   async compare() { // LLM 없이 모든 변수를 한꺼번에 푼 최적화와 같은 계산량으로 비교
     const { solve } = await import('../src/worker.js'), p = normalize(raw()), F = (k, [lo, hi]) => ({ name: k, lo, hi });

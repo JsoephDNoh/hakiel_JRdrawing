@@ -40,32 +40,33 @@ ${list(METRICS)}
 ${list(OBJECTIVES)}
 
 모든 글은 한국어 존댓말로, 짧고 분명하게 쓴다.`;
-const clean = ({ metrics, ...n }) => { const { rows, ...m } = metrics || {}; return { ...n, metrics: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, +v.toPrecision(4)])) }; };
+const clean = ({ metrics, ...n }) => { const { turn, ...m } = metrics || {}; return { ...n, metrics: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, +v.toPrecision(4)])) }; };
 const J = x => JSON.stringify(x, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? +v.toPrecision(4) : v);
 const view = p => ({ format: p.format, objective: p.objective, length_mm: p.length, fixed: p.fixed, permit: p.permit, limits: p.limits });
 
 // 연결 방식은 둘이다. headless: 로그인된 Claude Code를 띄운다. sdk: Anthropic API를 직접 부른다.
-export function claude({ via = 'sdk', model = MODEL, effort = 'medium' } = {}) {
+export function asker({ via = 'sdk', model = MODEL, effort = 'medium', system = SYSTEM, usage, timeout }) {
+  if (via === 'headless') { const bin = findClaude(); if (!bin) throw new Error('Claude Code(claude)를 찾지 못했습니다. 설치하거나 --sdk로 실행해 주세요.'); return headlessAsk({ bin, model, system, effort, usage, ...(timeout ? { timeout } : {}) }); }
   let client;
-  const usage = { input: 0, output: 0, calls: 0, usd: 0 };
-  async function sdkAsk(schema, prompt) {
+  return async (schema, prompt) => {
     client ||= new Anthropic();
     for (let i = 0; ; i++) {
-      const r = await client.beta.messages.parse({ model, max_tokens: 16000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', output_config: { effort, format: betaZodOutputFormat(schema) }, system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }], messages: [{ role: 'user', content: prompt }] });
+      const r = await client.beta.messages.parse({ model, max_tokens: 16000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', output_config: { effort, format: betaZodOutputFormat(schema) }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages: [{ role: 'user', content: prompt }] });
       usage.calls++; usage.input += r.usage.input_tokens + (r.usage.cache_read_input_tokens || 0) + (r.usage.cache_creation_input_tokens || 0); usage.output += r.usage.output_tokens;
       if (r.stop_reason === 'end_turn' && r.parsed_output) return r.parsed_output;
       if (r.stop_reason === 'schema_enforcement_failed' && i === 0) continue;
       throw new Error(r.stop_reason === 'refusal' ? 'Claude가 이 요청에 답하지 않았습니다.' : `Claude의 답을 쓸 수 없습니다(${r.stop_reason}).`);
     }
-  }
-  let ask = sdkAsk;
-  if (via === 'headless') { const bin = findClaude(); if (!bin) throw new Error('Claude Code(claude)를 찾지 못했습니다. 설치하거나 --sdk로 실행해 주세요.'); ask = headlessAsk({ bin, model, system: SYSTEM, effort, usage }); }
+  };
+}
+export function claude({ via = 'sdk', model = MODEL, effort = 'medium' } = {}) {
+  const usage = { input: 0, output: 0, calls: 0, usd: 0 }, ask = asker({ via, model, effort, usage });
   return {
     demo: false, via, usage,
     parse: ({ text, previous }) => ask(Problem, `사용자의 말을 설계 문제로 바꿔라. 말하지 않은 값은 만들지 말고 null이나 빈 목록으로 두고, 중요한 가정은 assumptions에 적어라. "파이"는 지름이다.${previous ? `\n\n직전 문제가 있다. 사용자가 바꾼 부분만 고치고 나머지는 유지하라.\n${J(previous)}` : ''}\n\n<사용자>\n${text}\n</사용자>`),
-    propose: async ({ p, node, path, tried, know, checks }) => (await ask(Strategies, `아래 노드에서 이어질 설계 전략을 서로 다른 방향으로 3개 제안하라. 이미 시도한 조합(free, foil_tension, sep_tension, shape)은 피하고, 부모 전략의 장점은 이어받아라. 사용자가 고정한 변수는 건드리지 마라. 숫자 최적화는 엔진이 하므로 방향과 범위만 정하라.\n\n문제: ${J(view(p))}\n현재 노드: ${J(clean(node))}\n여기까지의 전략: ${J(path)}\n이미 시도함: ${J(tried.map(t => ({ name: t.name, score: t.score, feasible: t.feasible, lesson: t.lesson })))}\n적용 중인 추가 검사: ${J(checks.map(({ name, expr, op, limit }) => ({ name, expr, op, limit })))}\n과거에 통한 전략: ${J(know.strategies)}\n과거의 교훈: ${J(know.lessons)}`)).strategies,
-    critique: ({ p, ref, kids, checks }) => ask(Critique, `각 노드를 비평하라. 볼 것: 허용 범위 끝에 붙은 값, 엔진에 없는 물리를 악용한 답, 실제 권취기로 만들 수 있는지. 점수는 기준 설계 대비 평균 개선율이다. verdict는 keep(더 판다), drop(접는다), ask(사용자에게 물어야 한다).\n엔진에 없는 물리 때문에 걸러야 할 설계가 보이면 new_check에 검사식 하나를 제안하라. 식에는 결과값 이름과 숫자, + - * / ^, min max abs sqrt log exp만 쓸 수 있고, 기준 설계는 통과해야 한다. 필요 없으면 null.\n\n문제: ${J(view(p))}\n기준 설계: ${J(clean(ref))}\n노드: ${J(kids.map(clean))}\n이미 있는 추가 검사: ${J(checks.map(({ name, expr, op, limit }) => ({ name, expr, op, limit })))}`),
-    explain: async ({ p, ref, best, route, checks, wrong }) => (await ask(Explain, `최종 설계를 사용자에게 설명하라. 4~6문장. 무엇을 어떻게 바꿨는지, 왜 나아졌는지, 나빠진 점과 확인하지 못한 위험을 포함하라. 숫자는 아래 자료에 있는 값을 반올림해서만 쓰고, 차이나 비율을 새로 계산하지 마라. 자료의 score, worst, held는 비율이므로 백분율로 써도 된다.${wrong.length ? `\n직전 설명의 다음 숫자는 자료에 없다: ${wrong.join(', ')}. 빼거나 고쳐라.` : ''}\n\n문제: ${J(view(p))}\n기준 설계: ${J(clean(ref))}\n최종 설계: ${J(clean(best))}\n전략 경로: ${J(route)}\n추가 검사: ${J(checks.map(c => c.name))}`)).text,
+    propose: async ({ p, node, path, tried, know, checks, criteria = [] }) => (await ask(Strategies, `아래 노드에서 이어질 설계 전략을 서로 다른 방향으로 3개 제안하라. 이미 시도한 조합(free, foil_tension, sep_tension, shape)은 피하고, 부모 전략의 장점은 이어받아라. 사용자가 고정한 변수는 건드리지 마라. 숫자 최적화는 엔진이 하므로 방향과 범위만 정하라.\n\n문제: ${J(view(p))}\n현재 노드: ${J(clean(node))}\n여기까지의 전략: ${J(path)}\n이미 시도함: ${J(tried.map(t => ({ name: t.name, score: t.score, feasible: t.feasible, lesson: t.lesson })))}\n적용 중인 추가 검사: ${J(checks.map(({ name, expr, op, limit }) => ({ name, expr, op, limit })))}\n시험 권취에서 배운 실패 기준: ${J(criteria)}\n과거에 통한 전략: ${J(know.strategies)}\n과거의 교훈: ${J(know.lessons)}`)).strategies,
+    critique: ({ p, ref, kids, checks, criteria = [] }) => ask(Critique, `각 노드를 비평하라. 볼 것: 허용 범위 끝에 붙은 값, 엔진에 없는 물리를 악용한 답, 실제 권취기로 만들 수 있는지. 점수는 기준 설계 대비 평균 개선율이다. verdict는 keep(더 판다), drop(접는다), ask(사용자에게 물어야 한다).\n엔진에 없는 물리 때문에 걸러야 할 설계가 보이면 new_check에 검사식 하나를 제안하라. 식에는 결과값 이름과 숫자, + - * / ^, min max abs sqrt log exp만 쓸 수 있고, 기준 설계는 통과해야 한다. 필요 없으면 null.\n\n문제: ${J(view(p))}\n기준 설계: ${J(clean(ref))}\n노드: ${J(kids.map(clean))}\n이미 있는 추가 검사: ${J(checks.map(({ name, expr, op, limit }) => ({ name, expr, op, limit })))}\n시험 권취에서 배운 실패 기준(이미 적용됨): ${J(criteria)}`),
+    explain: async ({ p, ref, best, route, checks, criteria = [], wrong }) => (await ask(Explain, `최종 설계를 사용자에게 설명하라. 4~6문장. 무엇을 어떻게 바꿨는지, 왜 나아졌는지, 나빠진 점과 확인하지 못한 위험을 포함하라. 숫자는 아래 자료에 있는 값을 반올림해서만 쓰고, 차이나 비율을 새로 계산하지 마라. 자료의 score, worst, held는 비율이므로 백분율로 써도 된다.${wrong.length ? `\n직전 설명의 다음 숫자는 자료에 없다: ${wrong.join(', ')}. 빼거나 고쳐라.` : ''}\n\n문제: ${J(view(p))}\n기준 설계: ${J(clean(ref))}\n최종 설계: ${J(clean(best))}\n전략 경로: ${J(route)}\n추가 검사: ${J(checks.map(c => c.name))}\n시험 권취에서 배운 실패 기준(최종 설계는 모두 통과): ${J(criteria.map(c => c.name))}`)).text,
   };
 }
 export function explainError(e) {

@@ -1,0 +1,899 @@
+{
+ "active": 0,
+ "reports": [
+  {
+   "name": "01_맨드릴축소시험_46mm",
+   "hash": "7319a1749f9597ea",
+   "at": "2026-12-27T10:46:05.207Z",
+   "trials": 14
+  },
+  {
+   "name": "02_장력구배시험_46_21mm",
+   "hash": "626553214d60d233",
+   "at": "2026-12-27T10:50:25.820Z",
+   "trials": 18
+  },
+  {
+   "name": "03_분리막시험_18_21mm",
+   "hash": "c054814e6798f9c5",
+   "at": "2026-12-27T10:55:18.690Z",
+   "trials": 16
+  }
+ ],
+ "gens": [
+  {
+   "id": 0,
+   "parent": null,
+   "note": "처음 에이전트. 엔진 밖의 실패를 모른다",
+   "at": "2026-12-27T10:46:04.636Z",
+   "reports": [],
+   "scores": {
+    "alpha": 0,
+    "visible": 0,
+    "hidden": 0,
+    "exam": 0,
+    "spot": {
+     "failures": 0,
+     "passes": 1
+    },
+    "answers": [
+     {
+      "id": "46mm-3300-foil",
+      "group": "visible",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-890-foil",
+      "group": "visible",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "46mm-3300-tight",
+      "group": "visible",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "separator"
+      ]
+     },
+     {
+      "id": "18mm-650-mandrel",
+      "group": "visible",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip",
+       "separator"
+      ]
+     },
+     {
+      "id": "46mm-2900-mandrel",
+      "group": "visible",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "18mm-650-foil",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-890-tight",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "separator"
+      ]
+     },
+     {
+      "id": "46mm-3500-foil",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-820-mandrel",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "18mm-560-tight",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "separator"
+      ]
+     },
+     {
+      "id": "18mm-560-foil",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-950-foil",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "46mm-3100-mandrel",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "46mm-3000-tight",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "crack"
+      ]
+     },
+     {
+      "id": "21mm-850-mandrel",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "18mm-620-tight",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "separator"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 1,
+   "parent": 0,
+   "note": "첫 겹 균열을 가려내고, 층 밀림과 분리막 손상은 추정 기준으로 막습니다.",
+   "analysis": "보고서의 균열은 맨드릴에 닿는 첫 겹 음극의 굽힘 변형률(음극 두께/맨드릴 지름)로 14건이 모두 갈립니다. 정상은 최대 0.0603, 균열은 최소 0.0606이라 한계를 0.060으로 두었습니다. 다만 보이는 실패 5건은 이 값이 0.035~0.058이라 균열이 아니며, 원인을 다룬 보고서가 없어 아래 두 기준은 추정입니다. 4건은 맨드릴 제거 후 안쪽 압력이 8~16 kPa로 정상 시험(24 kPa 이상)보다 낮아 마찰 부족에 의한 층 밀림으로 보았고, 나머지 1건과 원인이 둘인 1건은 분리막 권취 응력이 4.6 MPa 이상이라 분리막 손상으로 보았습니다. 두 한계는 정상이 확인된 값(24 kPa, 2.6 MPa) 근처에 보수적으로 두었고, 코드는 실행해 보지 못했습니다.",
+   "at": "2026-12-27T10:48:17.158Z",
+   "reports": [
+    "01_맨드릴축소시험_46mm"
+   ],
+   "usd": 0.335,
+   "scores": {
+    "alpha": 0.304,
+    "visible": 0.254,
+    "hidden": 0.353,
+    "exam": 0.363,
+    "spot": {
+     "failures": 0.956,
+     "passes": 0.089
+    },
+    "answers": [
+     {
+      "id": "46mm-3300-foil",
+      "group": "visible",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-890-foil",
+      "group": "visible",
+      "score": 0,
+      "reason": "gave-up",
+      "bad": []
+     },
+     {
+      "id": "46mm-3300-tight",
+      "group": "visible",
+      "score": 0.851,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-mandrel",
+      "group": "visible",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "46mm-2900-mandrel",
+      "group": "visible",
+      "score": 0.421,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-foil",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-890-tight",
+      "group": "hidden",
+      "score": 0.849,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3500-foil",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-820-mandrel",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "18mm-560-tight",
+      "group": "hidden",
+      "score": 0.918,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-560-foil",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-950-foil",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "46mm-3100-mandrel",
+      "group": "exam",
+      "score": 0.47,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3000-tight",
+      "group": "exam",
+      "score": 0.827,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-850-mandrel",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "18mm-620-tight",
+      "group": "exam",
+      "score": 0.884,
+      "reason": "ok",
+      "bad": []
+     }
+    ]
+   }
+  },
+  {
+   "id": 2,
+   "parent": 1,
+   "note": "안쪽은 느슨하고 바깥은 센 권취에서 생기는 층 밀림을 걸러냅니다(추정 기준).",
+   "analysis": "원인 미상 실패 2건은 안쪽 압력이 24 kPa 이상인데도 실패했습니다. 두 건 모두 가장 약하게 감은 겹과 가장 세게 감은 겹의 장력 합 비가 2.42~2.47이고, 통과한 시험은 1.95 이하였습니다. 느슨한 안쪽 겹 위에 바깥을 세게 감으면 안쪽이 조여들며 밀린다고 추정해 장력비 한계를 넣었고, 46 mm 실패는 권취 토크/마찰 토크도 3.95로 정상 최대 2.96을 넘어 함께 막았습니다. 21 mm 문제는 안쪽 압력이 24.22 kPa로 여유를 더한 한계 24.24에 조금 못 미쳐 버려졌으므로, 추정 한계를 22로 낮췄습니다. 균열 한계는 정상 최대 0.06034와 균열 최소 0.06057 사이인 0.06045로 옮겼으며, 장력비와 압력 한계는 해당 보고서가 없어 아직 추정입니다.",
+   "at": "2026-12-27T10:50:25.133Z",
+   "reports": [
+    "01_맨드릴축소시험_46mm"
+   ],
+   "usd": 0.359,
+   "scores": {
+    "alpha": 0.496,
+    "visible": 0.637,
+    "hidden": 0.356,
+    "exam": 0.385,
+    "spot": {
+     "failures": 0.956,
+     "passes": 0.089
+    },
+    "answers": [
+     {
+      "id": "46mm-3300-foil",
+      "group": "visible",
+      "score": 0.892,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-890-foil",
+      "group": "visible",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "46mm-3300-tight",
+      "group": "visible",
+      "score": 0.859,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-mandrel",
+      "group": "visible",
+      "score": 0.864,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-2900-mandrel",
+      "group": "visible",
+      "score": 0.568,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-foil",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-890-tight",
+      "group": "hidden",
+      "score": 0.86,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3500-foil",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-820-mandrel",
+      "group": "hidden",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "18mm-560-tight",
+      "group": "hidden",
+      "score": 0.919,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-560-foil",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "21mm-950-foil",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "46mm-3100-mandrel",
+      "group": "exam",
+      "score": 0.583,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3000-tight",
+      "group": "exam",
+      "score": 0.88,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-850-mandrel",
+      "group": "exam",
+      "score": 0,
+      "reason": "failed",
+      "bad": [
+       "slip"
+      ]
+     },
+     {
+      "id": "18mm-620-tight",
+      "group": "exam",
+      "score": 0.849,
+      "reason": "ok",
+      "bad": []
+     }
+    ]
+   }
+  },
+  {
+   "id": 3,
+   "parent": 2,
+   "note": "겹마다 장력 차이와 마찰력을 비교해 셀 지름이 달라도 층 밀림을 예측합니다.",
+   "analysis": "21 mm 실패와 보고서 02의 밀림 9건은 원인이 같습니다. 나중에 더 센 장력으로 감긴 겹이 안쪽 겹을 조일 때, 장력 차이가 그 겹의 마찰력(마찰계수 x 감은 직후 층간 압력 x 2*pi*반경*폭)을 넘으면 밀립니다. 이 비를 겹마다 손으로 계산하면 밀린 겹은 0.2015 이상, 버틴 겹은 0.1994 이하여서 마찰계수 약 0.2로 갈리고, 밀린 겹 번호(2~2, 2~3, 2~4)까지 맞습니다. 46 mm는 안쪽 반경과 폭이 커서 같은 장력비에서도 버티므로, 장력비와 권취 토크 기준은 이 마찰 기준으로 바꿨습니다. 안쪽 압력 22 kPa는 정상 8건을 잘못 버렸으므로, 정상이 확인된 10.5 kPa 근처의 안전 하한 10.4로 낮췄습니다.",
+   "at": "2026-12-27T10:52:50.677Z",
+   "reports": [
+    "01_맨드릴축소시험_46mm",
+    "02_장력구배시험_46_21mm"
+   ],
+   "usd": 0.537,
+   "scores": {
+    "alpha": 0.815,
+    "visible": 0.914,
+    "hidden": 0.715,
+    "exam": 0.743,
+    "spot": {
+     "failures": 1,
+     "passes": 0.333
+    },
+    "answers": [
+     {
+      "id": "46mm-3300-foil",
+      "group": "visible",
+      "score": 0.951,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-890-foil",
+      "group": "visible",
+      "score": 0.964,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3300-tight",
+      "group": "visible",
+      "score": 0.849,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-mandrel",
+      "group": "visible",
+      "score": 0.891,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-2900-mandrel",
+      "group": "visible",
+      "score": 0.917,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-foil",
+      "group": "hidden",
+      "score": 0,
+      "reason": "gave-up",
+      "bad": []
+     },
+     {
+      "id": "21mm-890-tight",
+      "group": "hidden",
+      "score": 0.859,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3500-foil",
+      "group": "hidden",
+      "score": 0.946,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-820-mandrel",
+      "group": "hidden",
+      "score": 0.848,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-560-tight",
+      "group": "hidden",
+      "score": 0.92,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-560-foil",
+      "group": "exam",
+      "score": 0,
+      "reason": "gave-up",
+      "bad": []
+     },
+     {
+      "id": "21mm-950-foil",
+      "group": "exam",
+      "score": 0.915,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3100-mandrel",
+      "group": "exam",
+      "score": 0.874,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3000-tight",
+      "group": "exam",
+      "score": 0.881,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-850-mandrel",
+      "group": "exam",
+      "score": 0.902,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-620-tight",
+      "group": "exam",
+      "score": 0.886,
+      "reason": "ok",
+      "bad": []
+     }
+    ]
+   }
+  },
+  {
+   "id": 4,
+   "parent": 3,
+   "note": "균열이 확실한 치수를 미리 빼고 목표마다 맞는 장력 전략으로 탐색합니다.",
+   "analysis": "보고서 32건은 지금 기준과 모두 맞고 보이는 문제 5개도 통과해서 기준값은 바꾸지 않았습니다. 숨긴 문제 1건의 실패 원인은 자료가 없어 알 수 없으며, 기준을 지키는 설계를 못 찾았을 가능성을 가정하고 탐색을 고쳤습니다. 음극 두께/맨드릴 지름이 0.0606을 넘으면 첫 겹 코팅이 갈라지므로, 반드시 균열이 나는 맨드릴과 코팅 범위를 탐색 전에 잘라냈습니다. 일정 장력으로 감으면 겹 사이 장력 차이가 거의 없어 층이 밀리지 않으므로, 코팅 최대화와 중간 압력 최대화(85%)에는 변수가 적은 일정 장력 전략을 더했습니다. 맨드릴 압력은 안쪽 겹 장력이 좌우하므로 맨드릴 압력 최소화는 안쪽이 약한 분포만 찾게 했으며, 이 수정들은 아직 실행해 확인하지 못했습니다.",
+   "at": "2026-12-27T10:55:17.987Z",
+   "reports": [
+    "01_맨드릴축소시험_46mm",
+    "02_장력구배시험_46_21mm"
+   ],
+   "usd": 0.531,
+   "scores": {
+    "alpha": 0.835,
+    "visible": 0.93,
+    "hidden": 0.74,
+    "exam": 0.908,
+    "spot": {
+     "failures": 1,
+     "passes": 0.333
+    },
+    "answers": [
+     {
+      "id": "46mm-3300-foil",
+      "group": "visible",
+      "score": 0.993,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-890-foil",
+      "group": "visible",
+      "score": 0.964,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3300-tight",
+      "group": "visible",
+      "score": 0.816,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-mandrel",
+      "group": "visible",
+      "score": 0.901,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-2900-mandrel",
+      "group": "visible",
+      "score": 0.974,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-foil",
+      "group": "hidden",
+      "score": 0,
+      "reason": "gave-up",
+      "bad": []
+     },
+     {
+      "id": "21mm-890-tight",
+      "group": "hidden",
+      "score": 0.886,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3500-foil",
+      "group": "hidden",
+      "score": 0.946,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-820-mandrel",
+      "group": "hidden",
+      "score": 0.978,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-560-tight",
+      "group": "hidden",
+      "score": 0.889,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-560-foil",
+      "group": "exam",
+      "score": 0.982,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-950-foil",
+      "group": "exam",
+      "score": 0.915,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3100-mandrel",
+      "group": "exam",
+      "score": 0.931,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3000-tight",
+      "group": "exam",
+      "score": 0.898,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-850-mandrel",
+      "group": "exam",
+      "score": 0.905,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-620-tight",
+      "group": "exam",
+      "score": 0.818,
+      "reason": "ok",
+      "bad": []
+     }
+    ]
+   }
+  },
+  {
+   "id": 5,
+   "parent": 4,
+   "note": "분리막을 손상 없이 3.0 MPa까지 당겨 롤을 더 단단하게 감을 수 있습니다.",
+   "analysis": "분리막 손상은 장력/(두께x폭)으로 구한 권취 응력이 항복 수준을 넘어 분리막이 늘어나고 기공이 닫히는 현상입니다. 보고서 03에서 정상 최대는 3.017 MPa, 손상 최소는 4.041 MPa인데 부모의 한계 2.6은 추정값이라 정상 3건을 버렸으므로, 확인된 정상 범위 바로 위인 3.05로 올렸습니다. 46 mm 중간 압력 문제는 응력 2.56 MPa로 이 한계에 붙어 있었으니, 분리막을 더 세게 감아 장력 차이 없이 압력을 높일 여지가 생깁니다. 안쪽 압력 하한은 9.43 kPa인 02-14에서도 첫 겹 이상이 보고되지 않아 9.4로 낮췄고, 82%로 떨어진 중간 압력 문제는 부모의 조언대로 일정 장력 전략을 빼 계산량을 모았습니다. 숨긴 실패의 원인은 확인하지 못했으며, 얇은 분리막에서 최소 장력만으로도 2.6 MPa를 넘어 설계를 못 찾았을 가능성을 가설로 남깁니다.",
+   "at": "2026-12-27T10:56:47.295Z",
+   "reports": [
+    "01_맨드릴축소시험_46mm",
+    "02_장력구배시험_46_21mm",
+    "03_분리막시험_18_21mm"
+   ],
+   "usd": 0.517,
+   "scores": {
+    "alpha": 0.963,
+    "visible": 0.968,
+    "hidden": 0.959,
+    "exam": 0.945,
+    "spot": {
+     "failures": 1,
+     "passes": 0.578
+    },
+    "answers": [
+     {
+      "id": "46mm-3300-foil",
+      "group": "visible",
+      "score": 0.979,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-890-foil",
+      "group": "visible",
+      "score": 0.976,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3300-tight",
+      "group": "visible",
+      "score": 0.921,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-mandrel",
+      "group": "visible",
+      "score": 0.997,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-2900-mandrel",
+      "group": "visible",
+      "score": 0.967,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-650-foil",
+      "group": "hidden",
+      "score": 0.961,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-890-tight",
+      "group": "hidden",
+      "score": 0.941,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3500-foil",
+      "group": "hidden",
+      "score": 0.959,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-820-mandrel",
+      "group": "hidden",
+      "score": 0.971,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-560-tight",
+      "group": "hidden",
+      "score": 0.962,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-560-foil",
+      "group": "exam",
+      "score": 0.987,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-950-foil",
+      "group": "exam",
+      "score": 0.95,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3100-mandrel",
+      "group": "exam",
+      "score": 0.966,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "46mm-3000-tight",
+      "group": "exam",
+      "score": 0.929,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "21mm-850-mandrel",
+      "group": "exam",
+      "score": 0.906,
+      "reason": "ok",
+      "bad": []
+     },
+     {
+      "id": "18mm-620-tight",
+      "group": "exam",
+      "score": 0.929,
+      "reason": "ok",
+      "bad": []
+     }
+    ]
+   }
+  }
+ ],
+ "dropped": []
+}

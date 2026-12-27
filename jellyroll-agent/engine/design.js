@@ -21,7 +21,10 @@ export const METRICS = { // 검사식에서 쓸 수 있는 값
   hoop_min_MPa: '한 겹 평균 원주응력 최솟값', mid_kPa: '롤 중간 압력', mandrel_kPa: '맨드릴이 받는 압력', kept_first: '두 번째 겹에 남는 장력 비율(0~1)',
   core_mm: '맨드릴 지름', od_mm: '젤리롤 외경', gap_mm: '캔과의 한쪽 틈', length_mm: '평균 전극 길이', turns: '겹수', cathode_um: '양극 전체 두께', anode_um: '음극 전체 두께',
   coat_um: '양극 코팅 한 면 두께', al_um: '알루미늄박 두께', cu_um: '구리박 두께', sep_um: '분리막 두께',
-  tC_in: '양극 장력, 가장 안쪽(N)', tC_out: '양극 장력, 가장 바깥쪽(N)', tC_min: '양극 장력 최소', tC_max: '양극 장력 최대', tA_min: '음극 장력 최소', tA_max: '음극 장력 최대', tS_min: '분리막 장력 최소', tS_max: '분리막 장력 최대',
+  width_mm: '전극 폭', tC_in: '양극 장력, 가장 안쪽(N)', tC_out: '양극 장력, 가장 바깥쪽(N)', tC_min: '양극 장력 최소', tC_max: '양극 장력 최대', tA_min: '음극 장력 최소', tA_max: '음극 장력 최대', tS_min: '분리막 장력 최소', tS_max: '분리막 장력 최대',
+};
+export const TURN = { // 겹마다의 값. 검사 기준 코드가 m.turn.이름[겹]으로 읽는다. 0번이 가장 안쪽
+  r_mm: '겹의 반경', P_wound_kPa: '감은 직후 층간 압력', P_freed_kPa: '맨드릴 제거 후 층간 압력', tC_N: '감을 때 양극 장력', tA_N: '감을 때 음극 장력', tS_N: '감을 때 분리막 1장 장력', al_MPa: '알루미늄박 응력', cu_MPa: '구리박 응력', hoop_MPa: '한 겹 평균 원주응력',
 };
 export const OBJECTIVES = {
   min_foil_compression: '포일이 덜 눌리게', min_mandrel_pressure: '맨드릴이 받는 압력을 낮게', max_mid_pressure: '롤을 더 단단하게(중간 압력 높게)', max_coating: '코팅을 두껍게(용량 크게)',
@@ -79,26 +82,26 @@ function refDesign(p) {
 }
 
 export const NOMINAL = { soft: 1, eC: 1, eA: 1, eS: 1 }; // soft: 저압 눌림 강성 배율, e*: 장력 오차 배율
-export function evaluate(p, d, s = NOMINAL, K = 12, series = false) {
+export function evaluate(p, d, s = NOMINAL, K = 12) {
   const q = PRESET[p.format], g = geometry(p, d);
   if (!g.ok) return null;
   const v = { ...MAT, width: q.width, cA: MAT.cA * s.soft, aA: MAT.aA * s.soft, sA: MAT.sA * s.soft, cFoil: d.cFoil, cCoat: g.coat, aFoil: d.aFoil, aCoat: g.coat * q.np, sep: d.sep, core: g.core, roll: g.od + 1e-6, tC: 1, tA: 1, tS: 1 };
   const c = buildCell(v), w = q.width / 1e3, f = x => ({ c: lerp(d.tf, x) * s.eC / w, a: lerp(d.tf, x) * d.ratio * s.eA / w, s: lerp(d.ts, x) * s.eS / w });
   let o; try { o = windRoll({ ...c, Ec: 280e9, nu: 0, loss: true, K, tension: x => { const t = f(x); return (t.c + t.a + 2 * t.s) / c.h; } }); } catch { return null; }
-  let al = 1e9, cu = 1e9, sep = -1e9, hoop = 1e9; const rows = [];
+  let al = 1e9, cu = 1e9, sep = -1e9, hoop = 1e9; const turn = Object.fromEntries(Object.keys(TURN).map(k => [k, []]));
   for (let j = 0; j < o.n; j++) {
     const t = f(j / (o.n - 1)); let S = 0; for (let i = j * K; i < (j + 1) * K; i++) S += o.freed.S[i] / K;
     const de = (S - o.T0[j]) / o.Et, A = v.eAl * 1e3 * (t.c / c.webs.c.k + de), C = v.eCu * 1e3 * (t.a / c.webs.a.k + de), Z = v.eSep * 1e3 * (t.s / c.webs.s.k + de);
     al = Math.min(al, A); cu = Math.min(cu, C); sep = Math.max(sep, Z); hoop = Math.min(hoop, S / 1e6);
-    if (series) rows.push({ turn: j + 1, r: (o.rc + (j + .5) * o.h) * 1e3, al: A, cu: C, tC: t.c * w, tA: t.a * w, tS: t.s * w, P: o.freed.P[j * K + (K >> 1)] / 1e3 });
+    const put = { r_mm: (o.rc + (j + .5) * o.h) * 1e3, P_wound_kPa: o.wound.P[j * K + (K >> 1)] / 1e3, P_freed_kPa: o.freed.P[j * K + (K >> 1)] / 1e3, tC_N: t.c * w, tA_N: t.a * w, tS_N: t.s * w, al_MPa: A, cu_MPa: C, hoop_MPa: S / 1e6 }; for (const k in put) turn[k].push(put[k]);
   }
   const R = d.ratio, m = {
     worst_foil_MPa: Math.min(al, cu), al_min_MPa: al, cu_min_MPa: cu, sep_max_MPa: sep, hoop_min_MPa: hoop, mid_kPa: o.freed.P[o.N >> 1] / 1e3, mandrel_kPa: o.wound.P[0] / 1e3, kept_first: o.WIT[1] / o.T0[1],
-    core_mm: g.core, od_mm: o.ro * 2e3, gap_mm: q.can / 2 - q.wall - o.ro * 1e3, length_mm: g.length, turns: o.n, cathode_um: d.cFoil + 2 * g.coat, anode_um: d.aFoil + 2 * g.coat * q.np, coat_um: g.coat, al_um: d.cFoil, cu_um: d.aFoil, sep_um: d.sep,
+    core_mm: g.core, od_mm: o.ro * 2e3, gap_mm: q.can / 2 - q.wall - o.ro * 1e3, length_mm: g.length, turns: o.n, cathode_um: d.cFoil + 2 * g.coat, anode_um: d.aFoil + 2 * g.coat * q.np, coat_um: g.coat, al_um: d.cFoil, cu_um: d.aFoil, sep_um: d.sep, width_mm: q.width,
     tC_in: d.tf[0], tC_out: d.tf[3], tC_min: Math.min(...d.tf), tC_max: Math.max(...d.tf), tA_min: Math.min(...d.tf) * R, tA_max: Math.max(...d.tf) * R, tS_min: Math.min(...d.ts), tS_max: Math.max(...d.ts),
   };
   if (!Object.values(m).every(Number.isFinite) || o.unconverged) return null;
-  if (series) m.rows = rows;
+  m.turn = turn;
   return m;
 }
 // 기준 설계보다 얼마나 나아졌는지. 0이면 같고 0.4면 40% 개선.

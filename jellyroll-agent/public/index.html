@@ -15,7 +15,7 @@ button{min-height:42px;border-radius:6px;border:1px solid var(--line);background
 #say{background:light-dark(#1b2328,#e9eef0);color:light-dark(#fff,#12181c);border-radius:8px;padding:14px 16px;margin-top:14px;white-space:pre-line}#say:empty{display:none}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}th:first-child,td:first-child{text-align:left}thead th{font-weight:700}
 .chart{position:relative}.chart svg{display:block;width:100%;height:150px}.chart text{font-size:12px;fill:var(--soft)}.key{font-size:13px;color:var(--soft);display:flex;gap:12px}.key span::before{content:"";display:inline-block;width:14px;height:3px;background:var(--c);vertical-align:middle;margin-right:5px}
-#know{margin:0 max(16px,2.5vw) 24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.card{background:var(--bg);border-radius:6px;padding:10px 12px;margin-bottom:8px;font-size:14px}.card.wait{outline:2px solid var(--evo)}code{font-family:Consolas,monospace;font-size:13px}
+#dgm{margin:0 max(16px,2.5vw) 28px}#dgm table{min-width:900px}#dgm td:last-child,#dgm th:last-child,#dgm td:nth-child(8),#dgm th:nth-child(8){text-align:left}#dgm tr.act{font-weight:700}#eerr{color:var(--bad);font-weight:700}#eerr:empty{display:none}#know{margin:0 max(16px,2.5vw) 24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.card{background:var(--bg);border-radius:6px;padding:10px 12px;margin-bottom:8px;font-size:14px}.card.wait{outline:2px solid var(--evo)}code{font-family:Consolas,monospace;font-size:13px}
 @media(max-width:1180px){main{grid-template-columns:300px minmax(0,1fr)}#side{grid-column:1/-1}}@media(max-width:760px){main,#know{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <header><h1>젤리롤 설계 에이전트</h1><div class="chips"><span style="--c:var(--llm)">LLM (Claude)</span><span style="--c:var(--eng)">엔진과 코드</span><span style="--c:var(--evo)">쌓이는 지식</span></div><div id="use" style="font-size:13px"></div></header>
@@ -28,13 +28,14 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 <section id="side"><h2>3. 노드</h2><div id="node" class="soft">트리에서 노드를 누르면 설계값과 비평이 나옵니다.</div></section>
 </main>
 <section id="know"><div><h2>4. 쌓인 검사식</h2><div id="checks"></div></div><div><h2>전략 목록</h2><div id="strats"></div></div><div><h2>최근 경험</h2><div id="exps"></div></div></section>
+<section id="dgm"><div class="row" style="justify-content:space-between;margin:0 0 6px"><h2 style="margin:0">5. 에이전트의 세대</h2><div class="row" style="margin:0"><span class="soft" id="estat" role="status"></span><button class="go" id="evolve">시험 보고서로 진화</button></div></div><p class="soft">시험보고서 폴더의 엑셀을 읽고 Claude가 자기 코드(실패 기준과 탐색 방침)를 고칩니다. 새 세대는 사람이 승인해야 운영에 쓰입니다.</p><p id="eerr" role="alert"></p><div style="overflow-x:auto"><table id="gens"></table></div><div id="gen"></div></section>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), f = (x, d = 1) => { const t = Number(x).toFixed(d); return (Number(t) ? t : t.replace('-', '')).replace('-', '−'); }, pct = x => (x > 0 ? '+' : '') + f(x * 100, 0) + '%';
 let raw = null, nodes = new Map(), sel = null, path = new Set(), busy = false, exprs = [];
 const call = async (u, b) => { const r = await fetch(u, b ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) } : {}), j = await r.json(); if (!r.ok) throw new Error(j.error); return j; };
 const act = async (btn, fn) => { $('#err').textContent = ''; btn.disabled = true; try { await fn(); } catch (e) { $('#err').textContent = e.message; } btn.disabled = false; };
-const setBusy = b => { busy = b; $('#run').disabled = $('#ask').disabled = b; $('#stop').hidden = !b; for (const x of document.querySelectorAll('#checks button')) x.disabled = b; };
+const setBusy = b => { busy = b; $('#run').disabled = $('#ask').disabled = $('#evolve').disabled = b; $('#stop').hidden = !b; for (const x of document.querySelectorAll('#checks button')) x.disabled = b; };
 const ul = (t, a) => a?.length ? `<h3>${t}</h3><ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
 $('#ask').onclick = e => act(e.currentTarget, async () => {
   const r = await call('/api/parse', { text: $('#text').value, previous: raw }); raw = r.problem?.raw ?? r.raw; $('#fresh').hidden = false;
@@ -60,10 +61,10 @@ function chart(title, unit, series, rows) {
 }
 function detail() {
   const n = nodes.get(sel), r = nodes.get(0); if (!n?.metrics) return $('#node').textContent = '계산 결과가 없는 노드입니다.';
-  const m = n.metrics, a = r.metrics, row = (t, k, d) => `<tr><td>${t}</td><td>${f(a[k], d)}</td><td>${f(m[k], d)}</td></tr>`, foil = x => x.rows.map(q => Math.min(q.al, q.cu));
+  const m = n.metrics, a = r.metrics, row = (t, k, d) => `<tr><td>${t}</td><td>${f(a[k], d)}</td><td>${f(m[k], d)}</td></tr>`, foil = x => x.turn.al_MPa.map((v, i) => Math.min(v, x.turn.cu_MPa[i]));
   $('#node').className = ''; $('#node').innerHTML = `<h3 style="margin-top:0">${esc(n.name)}</h3>${n.why ? `<p>${esc(n.why)}</p>` : ''}${n.id ? `<p class="soft">평균 개선 ${pct(n.score)}, 물성이 가장 불리할 때 ${pct(n.worst)}</p>` : ''}${ul('위반한 조건', n.violations)}
 <table><thead><tr><th>항목</th><th>기준</th><th>이 노드</th></tr></thead><tbody>${row('포일 최대 눌림 (MPa)', 'worst_foil_MPa', 2)}${row('맨드릴 압력 (kPa)', 'mandrel_kPa', 0)}${row('롤 중간 압력 (kPa)', 'mid_kPa', 0)}${row('맨드릴 지름 (mm)', 'core_mm', 2)}${row('겹수', 'turns', 0)}${row('전극 길이 (mm)', 'length_mm', 0)}${row('양극 코팅 한 면 (µm)', 'coat_um', 1)}${row('알루미늄박 (µm)', 'al_um', 1)}${row('구리박 (µm)', 'cu_um', 1)}${row('젤리롤 외경 (mm)', 'od_mm', 2)}</tbody></table>
-${chart('감을 때의 양극 장력', 'N', [{ n: '기준', c: 'var(--before)', y: a.rows.map(q => q.tC) }, { n: '이 노드', c: 'var(--eng)', y: m.rows.map(q => q.tC) }])}<p class="soft">음극 장력은 양극의 ${f(n.design.ratio, 2)}배, 분리막 장력은 ${f(m.tS_min)}~${f(m.tS_max)} N입니다.</p>
+${chart('감을 때의 양극 장력', 'N', [{ n: '기준', c: 'var(--before)', y: a.turn.tC_N }, { n: '이 노드', c: 'var(--eng)', y: m.turn.tC_N }])}<p class="soft">음극 장력은 양극의 ${f(n.design.ratio, 2)}배, 분리막 장력은 ${f(m.tS_min)}~${f(m.tS_max)} N입니다.</p>
 ${chart('맨드릴 제거 후 포일 응력', 'MPa', [{ n: '기준', c: 'var(--before)', y: foil(a) }, { n: '이 노드', c: 'var(--eng)', y: foil(m) }])}${n.lesson ? `<h3>비평</h3><p>${esc(n.lesson)}</p>` : ''}`;
 }
 const card = (c, extra = '', cls = '') => `<div class="card ${cls}"><b>${esc(c.name)}</b><br><code>${esc(c.expr)} ${esc(c.op)} ${esc(c.limit)} ${esc(c.unit)}</code><br><span class="soft">${esc(c.why)}</span>${extra}</div>`;
@@ -73,8 +74,15 @@ function know(k) {
   $('#exps').innerHTML = k.experience.slice(0, 8).map(e => `<div class="card"><b>${esc(e.name)}</b> ${e.feasible ? pct(e.score) : '조건 위반'}<br><span class="soft">${esc(e.lesson)}</span></div>`).join('') + (k.count ? `<p class="soft">모두 ${k.count}건</p>` : '<p class="soft">탐색이 끝나면 노드마다 한 건씩 남습니다.</p>');
 }
 $('#checks').onclick = e => { const b = e.target.closest('button'); if (!b) return; act(b, async () => know(b.id === 'back' ? await call('/api/rollback', {}) : await call('/api/check', { id: b.dataset.ok || b.dataset.no, approve: !!b.dataset.ok }))); };
+const p0 = x => f(x * 100, 0) + '%';
+function lineage(d) {
+  $('#gens').innerHTML = `<thead><tr><th>세대</th><th>부모</th><th>고르는 점수</th><th>보이는 문제</th><th>숨긴 문제</th><th>마지막 시험</th><th>실패 판별</th><th>할 수 있게 된 것</th><th></th></tr></thead><tbody>${d.gens.map(g => { const s = g.scores; return `<tr class="${g.id === d.active ? 'act' : ''}"><td>${g.id}</td><td>${g.parent ?? '–'}</td>${s ? `<td>${p0(s.alpha)}</td><td>${p0(s.visible)}</td><td>${p0(s.hidden)}</td><td>${p0(s.exam)}</td><td>${p0((s.spot.failures + s.spot.passes) / 2)}</td>` : '<td colspan="5">채점 전</td>'}<td>${esc(g.note)}</td><td>${g.id === d.active ? '운영 중' : `<button data-gen="${g.id}">운영에 쓰기</button>`}${g.id === d.best && s ? ' 최고점' : ''}</td></tr>`; }).join('')}</tbody>`;
+  $('#gen').innerHTML = (d.waiting.length ? `<p><b>새 보고서 ${d.waiting.length}개:</b> ${d.waiting.map(esc).join(', ')}</p>` : '') + d.gens.filter(g => g.analysis).slice(-3).reverse().map(g => `<div class="card"><b>${g.id}세대가 스스로 적은 이유</b><br>${esc(g.analysis)}</div>`).join('') + (d.dropped.length ? `<p class="soft">실행할 수 없어 버린 자식 ${d.dropped.length}개</p>` : '');
+}
+$('#gens').onclick = e => { const b = e.target.closest('button'); if (b) { $('#eerr').textContent = ''; call('/api/approve', { id: +b.dataset.gen }).then(lineage, x => $('#eerr').textContent = x.message); } };
+$('#evolve').onclick = async () => { $('#eerr').textContent = ''; try { setBusy(true); await call('/api/evolve', { tries: 2 }); } catch (e) { $('#eerr').textContent = e.message; setBusy(false); } };
 const es = new EventSource('/api/events'), on = (t, fn) => es.addEventListener(t, e => fn(JSON.parse(e.data)));
-on('start', d => { nodes = new Map([[0, d.node]]); path = new Set([0]); sel = 0; tree(); detail(); });
+on('start', d => { $('#status').textContent = `${d.generation}세대로 탐색합니다. 시험 권취에서 배운 기준 ${d.criteria.length}개 적용`; nodes = new Map([[0, d.node]]); path = new Set([0]); sel = 0; tree(); detail(); });
 on('status', d => $('#status').textContent = (d.round ? `${d.round}/${d.rounds} 단계, ` : '') + d.text);
 on('node', n => { nodes.set(n.id, n); tree(); if (sel === n.id) detail(); });
 on('check', c => $('#status').textContent = c.ok ? `새 검사식 "${c.name}"이 고정 시험을 통과했습니다` : `새 검사식 "${c.name}"은 버렸습니다: ${c.reasons.join(', ')}`);
@@ -82,8 +90,10 @@ on('done', d => { if (d.best !== null) { path = new Set(); for (let n = nodes.ge
 on('failed', d => { $('#err').textContent = d.message; $('#status').textContent = '탐색이 중간에 멈췄습니다'; setBusy(false); });
 on('knowledge', know); let via = '';
 const use = u => $('#use').textContent = via === 'demo' ? '' : `${via === 'headless' ? 'Claude Code 로그인 사용' : 'Claude API 사용'}, 호출 ${u.calls}번${u.usd ? `, 정가 환산 $${u.usd.toFixed(2)}` : ''}`;
-on('usage', use);
-call('/api/state').then(s => { $('#mode').hidden = !s.demo; via = s.via; use(s.usage); know(s.knowledge); setBusy(s.running); });
+on('usage', use); on('lineage', lineage);
+on('estatus', d => $('#estat').textContent = (d.try ? `${d.try}/${d.tries}번째 시도, ` : '') + d.text); on('report', d => $('#estat').textContent = `새 보고서: ${d.name} (${d.trials}건)`); on('born', d => $('#estat').textContent = `${d.id}세대 탄생, ${p0(d.alpha)}`);
+on('evolved', d => { $('#estat').textContent = d.born.length ? `진화를 마쳤습니다. 새 세대 ${d.born.join(', ')}` : '새로 태어난 세대가 없습니다'; setBusy(false); }); on('efailed', d => { $('#eerr').textContent = d.message; $('#estat').textContent = ''; setBusy(false); });
+call('/api/state').then(s => { $('#mode').hidden = !s.demo; via = s.via; use(s.usage); know(s.knowledge); lineage(s.lineage); setBusy(s.running); });
 addEventListener('resize', () => nodes.size && tree());
 }
 </script></body></html>

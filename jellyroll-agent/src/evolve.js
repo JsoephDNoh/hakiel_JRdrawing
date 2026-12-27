@@ -9,7 +9,8 @@ import { benchmark } from '../engine/benchmark.js';
 import { METRICS, evaluate, normalize } from '../engine/design.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LOCKED = ['hakiel.js', 'design.js', 'benchmark.js'], sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'engine', f), 'utf8').replaceAll('\r\n', '\n')).digest('hex');
+// 엔진, 채점기, 격리 실행, 진화 절차는 진화 대상이 아니다
+const LOCKED = ['engine/hakiel.js', 'engine/design.js', 'engine/benchmark.js', 'src/expr.js', 'src/checks.js', 'src/worker.js', 'src/runner.js', 'src/sandbox.js', 'dgm/truth.js', 'dgm/problems.js', 'dgm/oracle.json', 'dgm/grade.js', 'dgm/make-reports.js', 'dgm/reports.js', 'dgm/improve.js', 'dgm/loop.js'], sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, f), 'utf8').replaceAll('\r\n', '\n')).digest('hex');
 export const writeLock = () => fs.writeFileSync(path.join(root, 'engine/lock.json'), JSON.stringify(Object.fromEntries(LOCKED.map(f => [f, sha(f)])), null, 2) + '\n');
 export function lockedFilesChanged() { const want = JSON.parse(fs.readFileSync(path.join(root, 'engine/lock.json'), 'utf8')); return LOCKED.filter(f => want[f] !== sha(f)); }
 

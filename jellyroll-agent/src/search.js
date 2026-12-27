@@ -1,20 +1,9 @@
 // 전략 트리 탐색. 가지 선택은 코드가, 제안과 비평은 LLM이, 계산과 채점은 엔진이 맡는다.
-import { Worker } from 'node:worker_threads';
-import { evaluate, NOMINAL, VARS } from '../engine/design.js';
+import { evaluate, VARS } from '../engine/design.js';
 import { compileChecks } from './checks.js';
 import { gate, signature } from './evolve.js';
+import { sandbox } from './sandbox.js';
 
-const LANES = 4;
-function pool() {
-  const idle = [], wait = [], all = []; let made = 0;
-  const run = (w, { job, done, fail }) => {
-    const end = () => { w.off('message', onMsg); w.off('error', onErr); };
-    const onMsg = m => { end(); idle.push(w); next(); m.ok ? done(m.value) : fail(new Error(m.error)); }, onErr = e => { end(); made--; fail(e); next(); };
-    w.on('message', onMsg); w.on('error', onErr); w.postMessage(job);
-  };
-  const next = () => { while (wait.length) { let w = idle.pop(); if (!w) { if (made >= LANES) return; w = new Worker(new URL('./worker.js', import.meta.url)); made++; all.push(w); } run(w, wait.shift()); } };
-  return { do: job => new Promise((done, fail) => { wait.push({ job, done, fail }); next(); }), close: () => Promise.all(all.map(w => w.terminate())) };
-}
 const name = s => String(s ?? '').replace(/[\r\n\t]+/g, ' ').trim();
 // LLM이 낸 전략을 정리한다. 모르는 변수, 사용자가 고정한 변수, 중복 전략은 여기서 걸러진다.
 export function cleanStrategies(list, p, taken) {
@@ -27,19 +16,20 @@ export function cleanStrategies(list, p, taken) {
   return out.slice(0, 3);
 }
 
-export async function search({ p, llm, store, newChecks = true, polish = true, rounds = 3, depth = 3, evals = 900, sampleCount = 8, emit = () => {}, stopped = () => false }) {
-  const work = pool(), refM = evaluate(p, p.ref, NOMINAL, 12, true), know = store.recall(p), taken = new Set(), extra = [], calls = { propose: 0, critique: 0 };
+export async function search({ p, llm, store, genDir, generation = null, newChecks = true, polish = true, rounds = 3, depth = 3, evals = 900, sampleCount = 8, emit = () => {}, stopped = () => false }) {
+  // 운영 중인 세대의 기준과 방침을 격리된 프로세스에서 쓴다
+  const work = sandbox(genDir), agent = await work.do('describe').catch(e => { work.close(); throw e; }), refM = evaluate(p, p.ref), know = store.recall(p), taken = new Set(), extra = [], calls = { propose: 0, critique: 0 };
   const checks = () => [...store.checks(), ...extra];
   const nodes = [{ id: 0, parent: null, depth: 0, strategy: null, design: p.ref, metrics: refM, feasible: !compileChecks(checks()).some(c => c.v(refM) > .012), violations: [], gains: [], score: 0, worst: 0, held: 1, visits: 1, total: 0, prior: 1, verdict: 'open', children: [] }];
   const pub = n => ({ id: n.id, parent: n.parent, depth: n.depth, name: n.strategy?.name ?? '기준 설계', why: n.strategy?.why ?? '', score: n.score, nominal: n.nominal ?? 0, worst: n.worst, held: n.held, feasible: n.feasible, violations: n.violations, verdict: n.verdict, lesson: n.lesson ?? '', visits: n.visits, prior: n.prior, metrics: n.metrics, design: n.design, polish: !!n.polish });
   const up = (n, v) => { for (let a = n; a; a = nodes[a.parent]) { a.visits++; a.total += v; if (a.parent === null) break; } };
   // 선택 점수 = 엔진 평균 점수 + LLM 우선순위(많이 가 본 노드일수록 줄어든다)
-  const pick = () => { let n = nodes[0]; while (n.children.length) { const c = n.children.map(i => nodes[i]).filter(x => x.verdict !== 'drop' && !x.done); if (!c.length) { n.done = true; if (n.parent === null) return null; n = nodes[0]; continue; } n = c.reduce((a, b) => { const s = x => x.total / x.visits + .35 * x.prior * Math.sqrt(n.visits) / (1 + x.visits); return s(b) > s(a) ? b : a; }); } return n; };
+  const pick = () => { let n = nodes[0]; while (n.children.length) { const c = n.children.map(i => nodes[i]).filter(x => x.verdict !== 'drop' && !x.done); if (!c.length) { n.done = true; if (n.parent === null) return null; n = nodes[0]; continue; } n = c.reduce((a, b) => { const s = x => x.total / x.visits + agent.policy.explore * x.prior * Math.sqrt(n.visits) / (1 + x.visits); return s(b) > s(a) ? b : a; }); } return n; };
   // LLM의 비평을 받아 노드에 남기고, 새 검사식은 고정 시험을 거쳐 적용한다
   const review = async (kids, at, step = {}) => {
     emit('status', { ...step, text: '결과를 비평하는 중' });
     calls.critique++;
-    const c = await llm.critique({ p, ref: pub(nodes[0]), kids: kids.map(pub), checks: checks() });
+    const c = await llm.critique({ p, ref: pub(nodes[0]), kids: kids.map(pub), checks: checks(), criteria: agent.criteria });
     for (const v of c.verdicts || []) {
       const k = kids.find(x => x.id === v.id); if (!k) continue;
       k.lesson = name(v.lesson).slice(0, 300);
@@ -54,24 +44,24 @@ export async function search({ p, llm, store, newChecks = true, polish = true, r
       if (g.ok) { // 이번 탐색에는 바로 적용하고, 영구 저장은 사람의 승인을 기다린다
         extra.push(item); store.propose(item); const f = compileChecks([item])[0], hit = nodes.filter(x => x.strategy && x.metrics && f.v(x.metrics) > .012);
         if (hit.length) emit('status', { ...step, text: `새 검사식에 걸린 노드 ${hit.length}개를 다시 푸는 중` });
-        await Promise.all(hit.map(async x => { const before = x.score, r = await work.do({ p, strategy: x.strategy, start: [nodes[x.parent].design, x.design], checks: checks(), seed: x.id + 900, evals, sampleCount, sampleSeed: 11 }); Object.assign(x, r); for (let a = x; a; a = a.parent === null ? null : nodes[a.parent]) a.total += r.score - before; emit('node', pub(x)); }));
+        await Promise.all(hit.map(async x => { const before = x.score, r = await work.do('solve', { p, strategy: x.strategy, start: [nodes[x.parent].design, x.design], checks: checks(), seed: x.id + 900, evals, sampleCount, sampleSeed: 11 }); Object.assign(x, r); for (let a = x; a; a = a.parent === null ? null : nodes[a.parent]) a.total += r.score - before; emit('node', pub(x)); }));
       }
     }
   };
   try {
-    emit('start', { problem: { ...p, ref: undefined }, node: pub(nodes[0]), checks: checks().map(({ name, expr, op, limit }) => ({ name, expr, op, limit })), known: { strategies: know.strategies.length, lessons: know.lessons.length } });
+    emit('start', { problem: { ...p, ref: undefined }, node: pub(nodes[0]), checks: checks().map(({ name, expr, op, limit }) => ({ name, expr, op, limit })), generation, criteria: agent.criteria, known: { strategies: know.strategies.length, lessons: know.lessons.length } });
     for (let round = 1; round <= rounds && !stopped(); round++) {
       const at = pick(); if (!at) break;
       if (at.depth >= depth) { at.done = true; round--; continue; }
       emit('status', { round, rounds, text: `"${pub(at).name}"에서 새 전략을 제안하는 중` });
       const pathTo = []; for (let a = at; a; a = a.parent === null ? null : nodes[a.parent]) if (a.strategy) pathTo.unshift(a.strategy);
       calls.propose++;
-      const found = cleanStrategies(await llm.propose({ p, node: pub(at), path: pathTo, tried: nodes.filter(n => n.strategy).map(pub), know, checks: checks() }), p, taken);
+      const found = cleanStrategies(await llm.propose({ p, node: pub(at), path: pathTo, tried: nodes.filter(n => n.strategy).map(pub), know, checks: checks(), criteria: agent.criteria }), p, taken);
       if (!found.length) { at.done = true; continue; }
       emit('status', { round, rounds, text: `전략 ${found.length}개를 엔진으로 최적화하는 중` });
       const kids = await Promise.all(found.map(async (strategy, i) => {
         const past = store.strategies().find(s => s.signature === signature(strategy) && s.objective === p.objective); // 경험이 있으면 우선순위에 반영
-        const r = await work.do({ p, strategy, start: [at.design], checks: checks(), seed: round * 100 + i + 7, evals, sampleCount, sampleSeed: 11 });
+        const r = await work.do('solve', { p, strategy, start: [at.design], checks: checks(), seed: round * 100 + i + 7, evals, sampleCount, sampleSeed: 11 });
         return { ...r, strategy, prior: past ? (strategy.prior + Math.min(1, Math.max(0, past.mean * 2))) / 2 : strategy.prior };
       }));
       for (const k of kids) { Object.assign(k, { id: nodes.length, parent: at.id, parentName: pub(at).name, parentScore: at.score, depth: at.depth + 1, visits: 0, total: 0, verdict: 'open', children: [] }); nodes.push(k); at.children.push(k.id); up(k, k.score); emit('node', pub(k)); }
@@ -81,22 +71,22 @@ export async function search({ p, llm, store, newChecks = true, polish = true, r
     const lead = nodes.filter(n => n.strategy && n.feasible).sort((a, b) => b.score - a.score).slice(0, 3);
     if (polish && lead.length && !stopped()) {
       emit('status', { text: '엔진이 모든 변수를 함께 다듬는 중' });
-      const free = ['core', 'cFoil', 'aFoil', 'sep', 'coat'].filter(k => !(k in p.fixed)).map(k => ({ name: k, lo: p.permit[k][0], hi: p.permit[k][1] })), strategy = { name: '엔진이 전체를 다듬음', why: '앞의 좋은 설계들에서 출발해 허용된 모든 변수를 함께 최적화했습니다', free, foil_tension: 'profile', sep_tension: 'profile', shape: 'any', prior: .3 }, at = lead[0];
-      const n = { ...await work.do({ p, strategy, start: lead.map(x => x.design), checks: checks(), seed: 4242, evals: evals * 2, sampleCount, sampleSeed: 11 }), strategy, prior: .3, polish: true, id: nodes.length, parent: at.id, parentName: pub(at).name, parentScore: at.score, depth: at.depth + 1, visits: 1, total: 0, verdict: 'open', children: [] };
+      const [plan] = await work.do('plan', { p }), strategy = { ...plan, name: '엔진이 전체를 다듬음', why: `앞의 좋은 설계들에서 출발해 "${plan.name}" 방침으로 다시 최적화했습니다`, prior: .3 }, at = lead[0];
+      const n = { ...await work.do('solve', { p, strategy, start: lead.map(x => x.design), checks: checks(), seed: 4242, evals: evals * 2, sampleCount, sampleSeed: 11 }), strategy, prior: .3, polish: true, id: nodes.length, parent: at.id, parentName: pub(at).name, parentScore: at.score, depth: at.depth + 1, visits: 1, total: 0, verdict: 'open', children: [] };
       nodes.push(n); at.children.push(n.id); emit('node', pub(n)); await review([n], at);
     }
     // 마지막 후보들은 표본을 늘려 다시 채점한 뒤 고른다
     const top = nodes.filter(n => n.strategy && n.feasible).sort((a, b) => b.score - a.score).slice(0, 3);
     emit('status', { text: '상위 후보를 더 많은 물성 표본으로 다시 채점하는 중' });
-    await Promise.all(top.map(async n => { Object.assign(n, await work.do({ p, design: n.design, checks: checks(), sampleCount: 32, sampleSeed: 77 })); emit('node', pub(n)); }));
+    await Promise.all(top.map(async n => { Object.assign(n, await work.do('score', { p, design: n.design, checks: checks(), sampleCount: 32, sampleSeed: 77 })); emit('node', pub(n)); }));
     const best = top.filter(n => n.feasible).sort((a, b) => b.score - a.score)[0];
     const learned = store.learn(p, nodes, llm.demo);
     if (!best || best.score <= 0) { const r = { best: null, learned, calls, text: '기준 설계보다 나은 해를 찾지 못했습니다. 고정한 조건을 하나 풀거나 범위를 넓혀 주세요.' }; emit('done', r); return { ...r, nodes }; }
     const route = []; for (let a = best; a?.strategy; a = nodes[a.parent]) route.unshift(a.strategy.name);
     emit('status', { text: '결과를 설명하는 중' });
-    const e = await explain(llm, { p, ref: pub(nodes[0]), best: pub(best), route, checks: checks() });
+    const e = await explain(llm, { p, ref: pub(nodes[0]), best: pub(best), route, checks: checks(), criteria: agent.criteria });
     const r = { best: best.id, route, learned, calls, ...e }; emit('done', r); return { ...r, nodes };
-  } finally { await work.close(); }
+  } finally { work.close(); }
 }
 
 // 설명 속 숫자가 계산 결과에 있는지 대조한다. 두 번 어긋나면 코드가 만든 설명을 쓴다.
@@ -104,10 +94,10 @@ export function strangeNumbers(text, facts) {
   const ok = facts.filter(Number.isFinite).flatMap(x => [x, +x.toPrecision(4), x * 100, +x.toPrecision(4) * 100]).map(Math.abs); // Claude에게는 유효숫자 4자리로 넘긴다
   return [...new Set((text.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) || []).filter(t => { const v = Number(t.replaceAll(',', '')), d = (t.split('.')[1] || '').length; return !(Number.isInteger(v) && v <= 4) && !ok.some(x => Math.abs(x - v) <= .5 * 10 ** -d + 1e-9); }))];
 }
-const plain = m => { const { rows, ...r } = m; return r; };
+const plain = m => { const { turn, ...r } = m; return r; };
 async function explain(llm, a) {
   const { p, ref, best } = a, d = best.design, drop = ref.metrics.worst_foil_MPa ? 1 - best.metrics.worst_foil_MPa / ref.metrics.worst_foil_MPa : 0, ratio = k => best.metrics[k] / ref.metrics[k] - 1;
-  const facts = [...Object.values(plain(ref.metrics)), ...Object.values(plain(best.metrics)), best.score, best.nominal, best.worst, best.held, drop, ...Object.keys(plain(ref.metrics)).map(ratio), ...d.tf, ...d.tf.map(x => x * d.ratio), ...d.ts, d.ratio, ...a.checks.flatMap(c => { const v = compileChecks([c])[0].value; return [v(ref.metrics), v(best.metrics)]; }), ref.metrics.tC_max / ref.metrics.tC_min, best.metrics.tC_max / best.metrics.tC_min, p.length ?? NaN, +p.format, ...Object.values(p.permit).flat(), ...p.limits.map(l => l.value), ...a.checks.map(c => c.limit), 32];
+  const facts = [...Object.values(plain(ref.metrics)), ...Object.values(plain(best.metrics)), best.score, best.nominal, best.worst, best.held, drop, ...Object.keys(plain(ref.metrics)).map(ratio), ...d.tf, ...d.tf.map(x => x * d.ratio), ...d.ts, d.ratio, ...a.checks.flatMap(c => { const v = compileChecks([c])[0].value; return [v(ref.metrics), v(best.metrics)]; }), ref.metrics.tC_max / ref.metrics.tC_min, best.metrics.tC_max / best.metrics.tC_min, p.length ?? NaN, +p.format, ...Object.values(p.permit).flat(), ...p.limits.map(l => l.value), ...a.checks.map(c => c.limit), ...a.criteria.map(c => c.limit), 32];
   let wrong = [];
   for (let i = 0; i < 2; i++) { const text = await llm.explain({ ...a, wrong }); wrong = strangeNumbers(text, facts); if (!wrong.length) return { text, verified: true }; }
   const f = (x, n = 1) => x.toFixed(n);
